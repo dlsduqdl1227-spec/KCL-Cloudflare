@@ -93,6 +93,23 @@ test('domestic normalization reuses the active sender and a failed resend keeps 
   }finally{api.close();}
 });
 
+test('reports SOLAPI HTTP 400 signature mismatch as an authentication problem, not a phone or network error',async()=>{
+  const api=await createSmsFixture();try{
+    api.setMode('signature-mismatch');
+    const diag=await api.ok('getSmsDiagnostics',api.actor);
+    assert.deepEqual(diag.checks,{sender:'API_AUTH',balance:'API_AUTH'});
+    assert.deepEqual(diag.responses.sender,{httpStatus:400,providerCode:'SignatureDoesNotMatch'});
+    assert.match(diag.senderMessage,/키와 시크릿이 같은 쌍/);
+    assert.equal(api.messages.length,0);
+    const failed=(await api.call('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor)).body;
+    assert.equal(failed.success,false);assert.equal(failed.challengeToken,undefined);
+    assert.equal(api.messages.length,1);
+    const result=await api.ok('getSmsDiagnostics',api.actor);
+    assert.equal(result.last.reason,'API_AUTH');
+    assert.doesNotMatch(JSON.stringify([failed,result]),/Synthetic private provider text|synthetic-qa-(?:key|secret)/);
+  }finally{api.close();}
+});
+
 test('a provider outage still permits a one-use recovery code and concurrent resend sends only once',async()=>{
   const api=await createSmsFixture();try{
     const setup=await api.ok('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor),enrolled=await api.ok('completeSmsMfaEnrollment',{challengeToken:setup.challengeToken,code:api.lastCode()},api.actor);

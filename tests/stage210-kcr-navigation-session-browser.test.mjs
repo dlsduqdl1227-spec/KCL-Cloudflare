@@ -12,9 +12,18 @@ try {
     for(const route of ['assessment','admin','registry','debriefing','camera']){
       await page.goto(qa.origin+'/'+route+'/');
       const management=['registry','admin'].includes(route);
-      const nav=page.locator(route==='registry'?'nav[aria-label="운영센터 이동"]':route==='admin'?'.top .home':'.global-nav-buttons');await nav.waitFor();
-      if(management){if(route==='registry')assert.equal(await nav.locator('a').count(),4);else assert.equal(await nav.getAttribute('href'),'/');assert.equal(await page.locator('.global-nav-buttons').count(),0);}
-      else{assert.equal(await nav.locator('button').count(),2);const box=await nav.boundingBox();assert.equal(Math.round(box.x),8);assert.equal(Math.round(box.y),8);assert.equal(await nav.locator('button').first().innerText(),'← 뒤로가기');}
+      const nav=page.locator(management?'.kcl-site-header':'.global-nav-buttons');await nav.waitFor();
+      if(management){
+        assert.equal(await nav.locator('a.kcl-site-brand').getAttribute('href'),'/');
+        const links=await nav.locator('nav a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')));
+        assert.deepEqual(links,route==='registry'?['/admin/','/assessment/?admin=1','/debriefing/?from=admin&preview=1']:['/']);
+        assert.equal(await page.locator('.global-nav-buttons').count(),0);
+      }else{
+        assert.equal(await nav.locator('button').count(),2);
+        const box=await nav.boundingBox(),inset=route==='camera'?8:0;
+        assert.equal(Math.round(box.x),inset);assert.equal(Math.round(box.y),inset);
+        assert.equal(await nav.locator('button').first().innerText(),'← 뒤로가기');
+      }
       assert.equal((await inspectPage(page)).pageOverflow,false,route+' '+width);
     }
     await page.goto(qa.origin+'/assessment/');

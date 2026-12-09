@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {seedIkrcFinal,ikrcFinalSubmission} from './helpers/ikrc-final-fixture.mjs';
+import {readAuditAtRelease} from '../scripts/audit-release-response.mjs';
 const tables=['scores','participants','operators','sessions','system_settings','competitions'];
 const snapshot=api=>JSON.stringify(tables.map(t=>api.db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()));
 test('all seven competitions can be audited without writing any records or disclosing identities',async()=>{
@@ -41,6 +42,20 @@ test('public health is a read-only schema probe and returns no data on database 
   let queries=0;const env={DB:{prepare(sql){queries++;assert.match(sql,/^SELECT\b/);return {all:async()=>({results:tables.map(name=>({name}))})};}}};
   const good=await onRequestGet({env});assert.equal(good.status,200);assert.equal((await good.json()).status,'ready');assert.equal(queries,1);
   const bad=await onRequestGet({env:{}});assert.equal(bad.status,503);assert.doesNotMatch(await bad.text(),/score|phone|name|SQL/);
+});
+test('the deployment audit waits for the requested source without suppressing authentication or health failures',async()=>{
+  let count=0,pauses=0;
+  const pause=async()=>{pauses++;};
+  const ready=await readAuditAtRelease(async()=>Response.json({success:true,release:{sourceId:++count>=3?'current':'previous'},healthy:false}),'current',pause);
+  assert.equal(ready.data.release.sourceId,'current');
+  assert.equal(ready.data.healthy,false);
+  assert.equal(count,3);assert.equal(pauses,2);
+  count=0;pauses=0;
+  const denied=await readAuditAtRelease(async()=>{count++;return Response.json({success:false,error:'unauthorized'},{status:401});},'current',pause);
+  assert.equal(denied.result.status,401);assert.equal(count,1);assert.equal(pauses,0);
+  count=0;
+  const stale=await readAuditAtRelease(async()=>{count++;return Response.json({success:true,release:{sourceId:'previous'},healthy:true});},'current',pause);
+  assert.equal(count,5);assert.equal(pauses,4);assert.notEqual(stale.data.release.sourceId,'current');
 });
 test('operations endpoint rejects unsigned requests before touching D1',async()=>{
   let source=fs.readFileSync(new URL('../functions/api/operations.js',import.meta.url),'utf8');

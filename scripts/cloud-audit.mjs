@@ -3,6 +3,7 @@ import path from 'node:path';
 import {root} from './test-runner.mjs';
 import {OPS_AUDIENCE,verifyOperationsToken} from '../lib/ops-auth.mjs';
 import {releaseIdentity} from './release-identity.mjs';
+import {readAuditAtRelease} from './audit-release-response.mjs';
 const origin='https://kcl-cloudflare.pages.dev',codes=['KBC','KTCC','MOC','MOB','KCR','IKRC','KCAC'];
 const selected=process.env.KCL_AUDIT_COMPETITION||'all';
 if(selected!=='all'&&!codes.includes(selected))throw new Error('invalid competition');
@@ -26,8 +27,7 @@ for(const code of selected==='all'?codes:[selected]){
     const state=await check.json();if(!check.ok||!state.success)throw new Error('Deployment readiness unavailable');
     console.log(state.ready?'ADMIN_SECRET_ENV_READY':'ADMIN_SECRET_ENV_MISSING');
   }
-  const result=await request(origin+'/api/operations',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({competition:code})});
-  const data=await result.json();
+  const {result,data}=await readAuditAtRelease(()=>request(origin+'/api/operations',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({competition:code})}),expectedSource);
   if(result.status===401){
     const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());
     console.error(JSON.stringify({authenticationStage:data.stage,localVerification:await verifyOperationsToken(token),claims:Object.fromEntries(['iss','aud','repository_id','repository_owner_id','ref','ref_type','workflow_ref','job_workflow_ref','runner_environment','event_name','iat','nbf','exp'].map(key=>[key,claims[key]]))}));
