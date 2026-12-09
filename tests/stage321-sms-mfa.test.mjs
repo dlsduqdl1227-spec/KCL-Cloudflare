@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSmsFixture} from './helpers/sms-fixture.mjs';
+import {normalizeSmsNumber} from '../lib/solapi.mjs';
 
 test('SMS enrollment needs no QR or encryption-key setup, verifies only the registered phone, and issues a protected session',async()=>{
   const api=await createSmsFixture();try{
@@ -41,6 +42,49 @@ test('SOLAPI rejection and missing credentials never become successful MFA setup
     assert.equal((await api.ok('getAccountSecurityStatus',api.actor)).enabled,false);
     delete api.env.SOLAPI_API_KEY;assert.equal((await api.call('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor)).body.success,false);
     assert.equal((await api.ok('adminLogin',api.actor.phone,'local-qa-only','5061')).success,true);
+  }finally{api.close();}
+});
+
+test('diagnoses inactive production credentials without sending a text or exposing SOLAPI response contents',async()=>{
+  const api=await createSmsFixture();try{
+    assert.equal((await api.call('getSmsDiagnostics',{})).body.success,false);
+    assert.equal(api.checks.length,0);
+    api.setMode('inactive');
+    const send=(await api.call('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor)).body;
+    assert.equal(send.success,false);assert.equal(send.challengeToken,undefined);
+    const diagnostics=await api.ok('getSmsDiagnostics',api.actor);
+    assert.deepEqual(diagnostics.checks,{sender:'KEY_INACTIVE',balance:'KEY_INACTIVE'});
+    assert.equal(diagnostics.last.reason,'KEY_INACTIVE');assert.equal(diagnostics.last.httpStatus,400);
+    assert.equal(api.checks.length,2);assert.equal(api.messages.length,1);
+    const stored=api.db.prepare('SELECT message,response_json FROM sms_logs').get();
+    assert.ok(!JSON.stringify([send,diagnostics,stored]).includes(api.lastCode()));
+    assert.doesNotMatch(JSON.stringify([send,diagnostics,stored]),/Synthetic private provider text|synthetic-qa-(?:key|secret)/);
+    api.setMode('unknown-2xx');
+    const unknown=(await api.call('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor)).body;
+    assert.equal(unknown.success,false);assert.equal(unknown.challengeToken,undefined);
+    assert.equal(api.db.prepare('SELECT status FROM sms_logs ORDER BY id DESC LIMIT 1').get().status,'UNKNOWN');
+    assert.equal((await api.ok('getAccountSecurityStatus',api.actor)).enabled,false);
+  }finally{api.close();}
+});
+
+test('domestic normalization reuses the active sender and a failed resend keeps the last accepted login code',async()=>{
+  const api=await createSmsFixture();try{
+    assert.equal(normalizeSmsNumber('+82 10-5555-6789'),'01055556789');
+    assert.equal(normalizeSmsNumber('0082-2-388-5061'),'023885061');
+    assert.equal(normalizeSmsNumber('1588-1234'),'15881234');
+    delete api.env.SOLAPI_FROM;api.env.SMS_FROM='+82 10 0000 0001';
+    assert.equal((await api.ok('getSystemStatus',api.actor)).smsReady,true);
+    assert.deepEqual((await api.ok('getSmsDiagnostics',api.actor)).checks,{sender:'ACTIVE',balance:'BALANCE_PRESENT'});
+    const setup=await api.ok('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor);
+    assert.equal(api.messages.at(-1).from,'01000000001');
+    await api.ok('completeSmsMfaEnrollment',{challengeToken:setup.challengeToken,code:api.lastCode()},api.actor);
+    api.clearCookie();
+    const login=(await api.call('adminLogin',api.actor.phone,'local-qa-only','5061')).body,previousCode=api.lastCode();
+    const row=api.db.prepare('SELECT payload_json FROM sessions WHERE token=?').get(login.challengeToken),pending=JSON.parse(row.payload_json);
+    pending.smsSentAt=new Date(Date.now()-61000).toISOString();
+    api.db.prepare('UPDATE sessions SET payload_json=? WHERE token=?').run(JSON.stringify(pending),login.challengeToken);
+    api.setMode('rejected');assert.equal((await api.call('resendMfaLoginSms',{challengeToken:login.challengeToken})).body.success,false);
+    assert.equal((await api.ok('verifyMfaLogin',{challengeToken:login.challengeToken,code:previousCode})).judgeToken,'cookie');
   }finally{api.close();}
 });
 

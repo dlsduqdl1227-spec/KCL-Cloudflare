@@ -1,5 +1,6 @@
 import {randomBase32,matchTotp,encryptTotpSecret,decryptTotpSecret,recoveryDigest,generateRecoveryCodes} from '../../lib/totp.mjs';
 import {KCR_CLASS_ACTIONS,runKcrClassAction} from '../../lib/kcr-class.mjs';
+import {smsSettings,normalizeSmsNumber,SMS_DIAGNOSTIC_MESSAGES,submitSolapiMessage,inspectSolapiConnection} from '../../lib/solapi.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -743,6 +744,7 @@ async function dispatch(action, args, env, request) {
     logoutSession: () => logoutSession(env, args[0]),
     getRegistryLiveState: () => getRegistryLiveState(env, args[0], args[1], args[2]),
     getSystemStatus: () => getSystemStatus(env, args[0]),
+    getSmsDiagnostics: () => getSmsDiagnostics_(env, args[0]),
     generateCuppingComment: () => generateCuppingComment(args[0]),
     generateKbcComment: () => generateKbcComment(args[0]),
     generateKcacComment: () => generateKcacComment(args[0]),
@@ -1528,7 +1530,7 @@ async function beginMfaEnrollment_(env,input,actorArg,request){
   await logSecurityEvent_(env,'MFA_ENROLLMENT_STARTED',actor.name,credential.principal,'PENDING','개인 인증 앱 등록 시작');
   return {success:true,challengeToken:challenge,secret,otpauthUri:'otpauth://totp/'+encodeURIComponent('KCL:'+actor.name)+'?secret='+secret+'&issuer=KCL&algorithm=SHA1&digits=6&period=30',expiresIn:300};
 }
-function mfaSmsReady_(env){return smsProvider_(env)==='solapi'&&!!(env.SOLAPI_API_KEY&&env.SOLAPI_API_SECRET&&(env.SOLAPI_FROM||env.SMS_FROM));}
+function mfaSmsReady_(env){return smsSettings(env).ready;}
 async function mfaCreateSmsProof_(env,actor,request){
   if(!mfaSmsReady_(env))return {success:false,message:'문자 발송 연결을 확인해주세요. 기존 미등록 계정 로그인은 유지됩니다.'};
   const principal=await mfaPrincipal_(actor);
@@ -1536,8 +1538,8 @@ async function mfaCreateSmsProof_(env,actor,request){
   if(limits.some(limit=>!limit.ok))return {success:false,message:'인증 문자 요청이 많습니다. 잠시 후 다시 시도해주세요.'};
   const bytes=new Uint32Array(1);do{crypto.getRandomValues(bytes);}while(bytes[0]>=4294000000);
   const code=String(bytes[0]%1000000).padStart(6,'0'),salt=uuid(),proof={salt,hash:await sha256Hex_(salt+'\0'+code)};
-  const sent=await sendSms_(env,normalizePhone(actor.phone),'[KCL] 로그인 확인 인증번호 ['+code+'] · 5분 이내 입력해주세요.',{competition_code:'ALL',recipient_name:actor.name,purpose:'mfa-otp'});
-  if(!sent.success||sent.devMode)return {success:false,message:'인증 문자를 발송하지 못했습니다. 연결 상태를 확인한 후 다시 시도해주세요.'};
+  const sent=await sendSms_(env,actor.phone,'[KCL] 로그인 인증번호 ['+code+']\n요청 안 했다면 무시하세요.',{competition_code:'ALL',recipient_name:actor.name,purpose:'mfa-otp'});
+  if(!sent.success||sent.devMode)return {success:false,code:'SMS_DELIVERY_UNAVAILABLE',message:smsUserFailure_(sent)};
   return {success:true,proof};
 }
 async function beginSmsMfaEnrollment_(env,input,actorArg,request){
@@ -1570,10 +1572,12 @@ async function resendMfaLoginSms_(env,input,request){
   const credential=await mfaCredential_(env,pending.actor);
   if(!credential.record?.enabled||credential.record.method!=='sms'||credential.record.version!==pending.version||credential.record.smsPhone!==normalizePhone(pending.actor.phone))return {success:false,message:'등록된 인증 정보를 다시 확인해주세요. 복구 코드를 사용할 수 있습니다.'};
   if(Date.now()-Date.parse(pending.smsSentAt||'')<60000)return {success:false,message:'이전 문자 요청 후 1분이 지나면 다시 받을 수 있습니다.'};
-  const locked={...pending,sms:null,smsSentAt:nowIso()};
+  // Keep the earlier accepted code usable if SOLAPI rejects or times out on
+  // the resend. The compare-and-swap still prevents duplicate requests.
+  const locked={...pending,smsSentAt:nowIso()};
   const claimed=await env.DB.prepare('UPDATE sessions SET payload_json=? WHERE token=? AND kind=? AND payload_json=?').bind(JSON.stringify(locked),token,MFA_LOGIN_KIND_,row.payload_json).run();
   if(Number(claimed.meta?.changes)!==1)return {success:false,message:'다른 요청에서 문자를 처리 중입니다. 가장 최근에 받은 번호를 사용해주세요.'};
-  const sent=await mfaCreateSmsProof_(env,pending.actor,request);if(!sent.success)return sent;
+  const sent=await mfaCreateSmsProof_(env,pending.actor,request);if(!sent.success)return {...sent,message:locked.sms?'새 문자의 접수를 확인하지 못했습니다. 이미 받은 번호나 일회용 복구 코드를 사용해주세요.':sent.message};
   const updated={...locked,sms:sent.proof,smsUnavailable:false};
   const result=await env.DB.prepare('UPDATE sessions SET payload_json=? WHERE token=? AND kind=? AND payload_json=?').bind(JSON.stringify(updated),token,MFA_LOGIN_KIND_,JSON.stringify(locked)).run();
   if(Number(result.meta?.changes)!==1)return {success:false,message:'로그인 요청이 변경되었습니다. 다시 로그인해주세요.'};
@@ -9312,7 +9316,7 @@ async function sendOTP(env, name, phone, competitionCode, request = null, reques
   const text = smsTemplate_(env, code, otp);
   const smsRes = await sendSms_(env, phone, text, { competition_code: code, recipient_name: name, purpose: 'otp' });
   if (!smsRes.success && !smsRes.devMode) {
-    return { success: false, message: '인증번호 문자 발송에 실패했습니다. 운영팀에 문의해주세요. (' + (smsRes.message || 'SMS_ERROR') + ')' };
+    return { success: false, message: smsUserFailure_(smsRes) };
   }
 
   return {
@@ -9324,9 +9328,6 @@ async function sendOTP(env, name, phone, competitionCode, request = null, reques
   };
 }
 
-function smsProvider_(env) {
-  return safeStr(env.SMS_PROVIDER || env.KCL_SMS_PROVIDER).toLowerCase();
-}
 function smsTemplate_(env, code, otp) {
   const tpl = safeStr(env.KCL_OTP_SMS_TEMPLATE);
   if (tpl) return tpl.replace(/\{code\}/g, code).replace(/\{otp\}/g, otp);
@@ -9335,14 +9336,14 @@ function smsTemplate_(env, code, otp) {
 async function sendTestSMS(env, phone, actorArg, request = null) {
   const actor = await getActor(env, actorArg);
   if (!hasAdmin(actor)) return { success: false, message: 'SMS 테스트는 전체 관리자 권한이 필요합니다.' };
-  phone = normalizePhone(phone);
+  phone = normalizeSmsNumber(phone);
   if (!phone) return { success: false, message: '테스트 받을 휴대폰 번호를 입력해주세요.' };
   const lim = await rateLimit_(env, 'sms-test:' + await sha256Hex_((actor.phone || '') + ':' + phone + ':' + clientIp_(request)), 10, 10 * 60);
   if (!lim.ok) return { success: false, message: 'SMS 테스트 요청이 많습니다. 10분 후 다시 시도해주세요.' };
   const text = `[KCL] SMS 연동 테스트입니다. ${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}`;
   const res = await sendSms_(env, phone, text, { competition_code: 'ALL', recipient_name: actor.name || actor.judgeName || '관리자', purpose: 'test' });
-  if (!res.success) return { success: false, message: res.devMode ? 'SMS 환경변수가 없어 개발 모드입니다. Cloudflare 환경변수를 설정해주세요.' : ('SMS 발송 실패: ' + (res.message || 'SMS_ERROR')), detail: res };
-  return { success: true, message: '테스트 문자를 발송했습니다.', provider: res.provider, detail: res.safeDetail || null };
+  if (!res.success||res.devMode) return {success:false,message:res.devMode?SMS_DIAGNOSTIC_MESSAGES.CONFIG:('테스트 문자: '+(res.message||SMS_DIAGNOSTIC_MESSAGES.UNCONFIRMED)),reason:res.reason||'CONFIG'};
+  return {success:true,message:'SOLAPI가 테스트 문자 요청을 접수했습니다. 실제 휴대폰 수신을 확인해주세요.',provider:res.provider};
 }
 
 async function logoutSession(env, actorArg) {
@@ -9391,82 +9392,54 @@ async function getSystemStatus(env, actorArg) {
   let actor = await getActor(env, actorArg);
   if (!actor) actor = await actorFromIdentityFallback_(env, actorArg);
   if (!hasManageAccess(actor, 'KBC') && !hasAdmin(actor)) return { success: false, message: '관리 권한이 필요합니다.' };
-  const provider = smsProvider_(env) || 'dev';
+  const settings=smsSettings(env);
   return {
     success: true,
     version: '1.0ver-security-stage29-option-a-report-final',
     pdfMode: 'browser-print',
-    smsProvider: provider,
-    smsReady: provider === 'solapi' ? !!(env.SOLAPI_API_KEY && env.SOLAPI_API_SECRET && env.SOLAPI_FROM) : false,
-    smsFromMasked: env.SOLAPI_FROM ? maskPhone_(env.SOLAPI_FROM) : '',
-    note: provider === 'solapi' ? 'SOLAPI 환경변수로 실발송 모드가 켜집니다.' : 'SMS_PROVIDER 미설정 시 인증번호는 개발 모드로 화면에 표시됩니다.'
+    smsProvider: settings.provider||'dev',
+    smsReady: settings.ready,
+    smsFromMasked: settings.from ? maskPhone_(settings.from) : '',
+    canCheckSms:hasAdmin(actor),
+    note:settings.ready?'설정이 저장되어 있습니다. SOLAPI 연결과 실제 수신 여부는 별도로 확인합니다.':SMS_DIAGNOSTIC_MESSAGES.CONFIG
   };
 }
+async function getSmsDiagnostics_(env,actorArg){
+  const actor=await getActor(env,actorArg);
+  if(!hasAdmin(actor)||actor._paperEntry)return {success:false,message:'전체 관리자만 문자 연결을 점검할 수 있습니다.'};
+  if(!memoryRateLimit_('sms-diagnostics:'+await mfaPrincipal_(actor),4,60).ok)return {success:false,message:'연결을 너무 자주 점검했습니다. 1분 후 다시 시도해주세요.'};
+  const [checks,row]=await Promise.all([
+    inspectSolapiConnection(env),
+    env.DB.prepare("SELECT status, purpose, created_at, CASE WHEN json_valid(response_json) THEN json_extract(response_json,'$.reason') END AS reason, CASE WHEN json_valid(response_json) THEN json_extract(response_json,'$.httpStatus') END AS http_status FROM sms_logs WHERE id>(SELECT coalesce(max(id),0)-256 FROM sms_logs) AND created_at>=? ORDER BY id DESC LIMIT 1").bind(new Date(Date.now()-86400000).toISOString()).first()
+  ]);
+  const reason=row&&Object.hasOwn(SMS_DIAGNOSTIC_MESSAGES,safeStr(row.reason))?row.reason:'LEGACY';
+  return {success:true,checks,senderMessage:checks.sender==='ACTIVE'?'등록한 발신번호가 SOLAPI에서 활성 상태입니다.':SMS_DIAGNOSTIC_MESSAGES[checks.sender],balanceMessage:checks.balance==='BALANCE_PRESENT'?'잔액이 확인됩니다. 발송 한도와 실제 수신은 별도입니다.':SMS_DIAGNOSTIC_MESSAGES[checks.balance],last:row?{accepted:row.status==='SENT',at:row.created_at,reason:row.status==='SENT'?'':reason,message:row.status==='SENT'?'SOLAPI 접수 확인 · 수신 여부 별도 확인':SMS_DIAGNOSTIC_MESSAGES[reason],httpStatus:Number.isInteger(row.http_status)&&row.http_status>=100&&row.http_status<=599?row.http_status:null}:null};
+}
+function smsUserFailure_(sent){
+  if(sent?.reason==='RECIPIENT')return '문자를 받을 등록 휴대폰 번호를 확인해주세요.';
+  if(sent?.state==='UNKNOWN')return '문자 접수 여부를 확인하지 못했습니다. 잠시 후 다시 시도하거나 운영팀에 문의해주세요.';
+  return '인증 문자가 접수되지 않았습니다. 잠시 후 다시 시도하거나 운영팀에 문의해주세요.';
+}
 async function sendSms_(env, to, text, meta = {}) {
-  const provider = smsProvider_(env);
-  const phone = normalizePhone(to);
+  const provider = smsSettings(env).provider;
+  const phone = normalizeSmsNumber(to);
   if (!provider) {
     await logSms_(env, { provider: 'dev', phone, text, status: 'DEV', response: { devMode: true }, ...meta });
     return { success: true, devMode: true, provider: 'dev' };
   }
   if (provider !== 'solapi') {
     await logSms_(env, { provider, phone, text, status: 'UNSUPPORTED', response: { provider }, ...meta });
-    return { success: false, provider, message: '지원하지 않는 SMS_PROVIDER입니다. 현재 지원: solapi' };
+    return {success:false,provider,state:'NOT_SENT',reason:'CONFIG',message:SMS_DIAGNOSTIC_MESSAGES.CONFIG};
   }
-  return sendSolapiSms_(env, phone, text, meta);
-}
-async function sendSolapiSms_(env, to, text, meta = {}) {
-  const apiKey = safeStr(env.SOLAPI_API_KEY);
-  const apiSecret = safeStr(env.SOLAPI_API_SECRET);
-  const from = normalizePhone(env.SOLAPI_FROM || env.SMS_FROM);
-  if (!apiKey || !apiSecret || !from) {
-    await logSms_(env, { provider: 'solapi', phone: to, text, status: 'CONFIG_ERROR', response: { missing: true }, ...meta });
-    return { success: false, provider: 'solapi', message: 'SOLAPI_API_KEY / SOLAPI_API_SECRET / SOLAPI_FROM 환경변수를 확인해주세요.' };
-  }
-  const endpoint = 'https://api.solapi.com/messages/v4/send-many/detail';
-  const body = {
-    messages: [{ to, from, text, autoTypeDetect: true }]
-  };
-  const auth = await solapiAuthHeader_(apiKey, apiSecret);
-  let payload = null;
-  let ok = false;
-  try {
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Authorization': auth, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    const raw = await resp.text();
-    payload = parseJson(raw, { raw });
-    ok = resp.ok && !(Array.isArray(payload?.failedMessageList)&&payload.failedMessageList.length)
-      && !(Number(payload?.groupInfo?.count?.registeredFailed||0)>0) && !payload?.errorCode;
-    await logSms_(env, { provider: 'solapi', phone: to, text, status: ok ? 'SENT' : 'FAILED', response: payload, ...meta });
-    if (!ok) return { success: false, provider: 'solapi', message: payload && (payload.message || payload.errorMessage || payload.errorCode) || ('HTTP ' + resp.status), safeDetail: payload };
-    return { success: true, provider: 'solapi', safeDetail: payload };
-  } catch (err) {
-    await logSms_(env, { provider: 'solapi', phone: to, text, status: 'ERROR', response: { error: String(err && err.message ? err.message : err) }, ...meta });
-    return { success: false, provider: 'solapi', message: String(err && err.message ? err.message : err) };
-  }
-}
-async function solapiAuthHeader_(apiKey, apiSecret) {
-  const dateTime = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const saltBytes = new Uint8Array(16);
-  crypto.getRandomValues(saltBytes);
-  const salt = Array.from(saltBytes).map(b => b.toString(16).padStart(2, '0')).join('');
-  const signature = await hmacSha256Hex_(apiSecret, dateTime + salt);
-  return `HMAC-SHA256 apiKey=${apiKey}, date=${dateTime}, salt=${salt}, signature=${signature}`;
-}
-async function hmacSha256Hex_(secret, message) {
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(message));
-  return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, '0')).join('');
+  const res=await submitSolapiMessage(env,phone,text);
+  await logSms_(env,{provider,phone,text,status:res.success?'SENT':res.state==='UNKNOWN'?'UNKNOWN':res.state==='NOT_SENT'?'NOT_SENT':'FAILED',reason:res.reason,httpStatus:res.httpStatus,...meta});
+  return res;
 }
 async function logSms_(env, data) {
   try {
     const isOtp=/otp/i.test(safeStr(data.purpose||'otp'));
     const message=isOtp?'[인증번호 내용 비공개]':safeStr(data.text);
-    const response=isOtp?{redacted:true,status:safeStr(data.status)}:data.response||{};
+    const response={redacted:true,status:safeStr(data.status),reason:Object.hasOwn(SMS_DIAGNOSTIC_MESSAGES,data.reason)?data.reason:null,httpStatus:Number.isInteger(data.httpStatus)?data.httpStatus:null};
     await env.DB.prepare(`INSERT INTO sms_logs (provider, competition_code, recipient_name, phone, purpose, status, message, response_json, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
         safeStr(data.provider), safeStr(data.competition_code), safeStr(data.recipient_name), normalizePhone(data.phone), safeStr(data.purpose || 'otp'),
