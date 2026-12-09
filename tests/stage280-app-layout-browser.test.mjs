@@ -38,7 +38,12 @@ try{
   await home.goto(qa.origin+'/');await home.locator('.home-actions a[href="'+href+'"]').click();assert.equal(new URL(home.url()).pathname,href);
  }
  for(const route of ['/assessment/','/debriefing/','/admin/','/registry/','/camera/']){
-  const page=await qa.page();await page.goto(qa.origin+route);await check(page,'entry-'+route.split('/')[1]);await page.close();
+  const page=await qa.page();await page.goto(qa.origin+route);await check(page,'entry-'+route.split('/')[1]);
+  if(route==='/assessment/'||route==='/debriefing/'){
+   const login=page.locator('.kcl-entry-panel.active');
+   assert.ok((await login.boundingBox()).height<720,route+' login card must fit its fields instead of filling the viewport');
+  }
+  await page.close();
  }
  const registry=await qa.page();await registry.goto(qa.origin+'/registry/');
  await registry.evaluate(a=>{actor=a;document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();},api.actor);
