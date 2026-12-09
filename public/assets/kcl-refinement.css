@@ -152,3 +152,6 @@
  }
  @media(prefers-reduced-motion:reduce){.home-action,.workspace-operations-nav a,.registry-workspace .nav a{transition:none}}
 }
+/* Shared action geometry; competition-specific score scales and labels stay intact. */
+:is(.btn,.btn-outline,.btn-danger){min-height:48px;border-radius:8px;font-size:15px;line-height:1.45;font-weight:650}
+.home-class-link{margin:26px 0 0;font-size:14px;line-height:1.6}.home-class-link a{display:inline-flex;align-items:center;min-height:46px;padding:8px 14px;border:1px solid #57575d;border-radius:8px;color:#e1e3e7;text-decoration:none}

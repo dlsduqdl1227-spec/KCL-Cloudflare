@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSmsFixture} from './helpers/sms-fixture.mjs';
+
+test('SMS enrollment needs no QR or encryption-key setup, verifies only the registered phone, and issues a protected session',async()=>{
+  const api=await createSmsFixture();try{
+    delete api.env.KCL_SECURITY_MASTER_SECRET;
+    const before=JSON.stringify(['scores','participants','operators','competitions'].map(table=>api.db.prepare('SELECT * FROM '+table+' ORDER BY id').all()));
+    assert.equal((await api.ok('getAccountSecurityStatus',api.actor)).configured,true);
+    const setup=await api.ok('beginSmsMfaEnrollment',{useRecentLogin:true,phone:'01012345678'},api.actor),code=api.lastCode();assert.equal(api.messages.at(-1).to,api.actor.phone);assert.match(code,/^\d{6}$/);
+    assert.equal((await api.call('getAdminConsoleData',{judgeToken:setup.challengeToken})).body.success,false);
+    assert.equal((await api.call('completeSmsMfaEnrollment',{challengeToken:setup.challengeToken,code:'invalid'},api.actor)).body.success,false);
+    const enabled=await api.ok('completeSmsMfaEnrollment',{challengeToken:setup.challengeToken,code},api.actor);assert.equal(enabled.actor.judgeToken,'cookie');assert.equal(enabled.recoveryCodes.length,8);
+    assert.equal((await api.ok('getAccountSecurityStatus',enabled.actor)).method,'sms');assert.equal((await api.call('getAdminConsoleData',api.actor)).body.success,false);
+    const stored=JSON.stringify(api.db.prepare("SELECT payload_json FROM sessions WHERE kind LIKE 'MFA_%'").all());assert.ok(!stored.includes('"code":"'+code+'"'));
+    const smsLogs=JSON.stringify(api.db.prepare('SELECT message,response_json FROM sms_logs').all());assert.ok(!smsLogs.includes(code),'authentication codes are never saved in SMS logs');assert.match(smsLogs,/비공개/);
+    assert.equal(JSON.stringify(['scores','participants','operators','competitions'].map(table=>api.db.prepare('SELECT * FROM '+table+' ORDER BY id').all())),before);
+  }finally{api.close();}
+});
+
+test('SMS login, latest-code resend, recovery and management remain one-use and cannot bypass the original password',async()=>{
+  const api=await createSmsFixture();try{
+    const setup=await api.ok('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor),enrolled=await api.ok('completeSmsMfaEnrollment',{challengeToken:setup.challengeToken,code:api.lastCode()},api.actor);
+    api.clearCookie();const login=(await api.call('adminLogin',api.actor.phone,'local-qa-only','5061')).body;assert.equal(login.mfaMethod,'sms');assert.equal(login.success,false);
+    assert.equal((await api.call('resendMfaLoginSms',{challengeToken:login.challengeToken})).body.success,false,'do not repeat charged sends immediately');
+    const row=api.db.prepare('SELECT payload_json FROM sessions WHERE token=?').get(login.challengeToken),pending=JSON.parse(row.payload_json);pending.smsSentAt=new Date(Date.now()-61000).toISOString();api.db.prepare('UPDATE sessions SET payload_json=? WHERE token=?').run(JSON.stringify(pending),login.challengeToken);
+    await api.ok('resendMfaLoginSms',{challengeToken:login.challengeToken});const code=api.lastCode();
+    const results=await Promise.all([1,2].map(()=>api.call('verifyMfaLogin',{challengeToken:login.challengeToken,code})));assert.equal(results.filter(r=>r.body.success).length,1);
+    const actor=results.find(r=>r.body.success).body;assert.equal(actor.judgeToken,'cookie');assert.equal((await api.ok('getAdminConsoleData',actor)).success,true);
+    const management=await api.ok('requestMfaManagementSms',actor),managementCode=api.lastCode();
+    assert.equal((await api.call('disableAccountMfa',{password:'wrong',secretCode:'5061',code:managementCode,smsChallengeToken:management.challengeToken},actor)).body.success,false);
+    await api.ok('disableAccountMfa',{password:'local-qa-only',secretCode:'5061',code:managementCode,smsChallengeToken:management.challengeToken},actor);
+    assert.equal((await api.ok('adminLogin',api.actor.phone,'local-qa-only','5061')).mfaRequired,undefined);
+    assert.equal((await api.call('verifyMfaLogin',{challengeToken:login.challengeToken,code:enrolled.recoveryCodes[0],useRecovery:true})).body.success,false);
+  }finally{api.close();}
+});
+
+test('SOLAPI rejection and missing credentials never become successful MFA setup or dev-mode authentication',async()=>{
+  const api=await createSmsFixture();try{
+    api.setMode('rejected');assert.equal((await api.call('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor)).body.success,false);
+    assert.equal((await api.ok('getAccountSecurityStatus',api.actor)).enabled,false);
+    delete api.env.SOLAPI_API_KEY;assert.equal((await api.call('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor)).body.success,false);
+    assert.equal((await api.ok('adminLogin',api.actor.phone,'local-qa-only','5061')).success,true);
+  }finally{api.close();}
+});
+
+test('a provider outage still permits a one-use recovery code and concurrent resend sends only once',async()=>{
+  const api=await createSmsFixture();try{
+    const setup=await api.ok('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor),enrolled=await api.ok('completeSmsMfaEnrollment',{challengeToken:setup.challengeToken,code:api.lastCode()},api.actor);
+    api.setMode('network-error');const login=(await api.call('adminLogin',api.actor.phone,'local-qa-only','5061')).body;assert.equal(login.mfaRequired,true);assert.equal(login.smsUnavailable,true);
+    assert.equal((await api.ok('verifyMfaLogin',{challengeToken:login.challengeToken,code:enrolled.recoveryCodes[0],useRecovery:true})).judgeToken,'cookie');
+    api.setMode('accepted');const next=(await api.call('adminLogin',api.actor.phone,'local-qa-only','5061')).body,row=api.db.prepare('SELECT payload_json FROM sessions WHERE token=?').get(next.challengeToken),pending=JSON.parse(row.payload_json);pending.smsSentAt=new Date(Date.now()-61000).toISOString();api.db.prepare('UPDATE sessions SET payload_json=? WHERE token=?').run(JSON.stringify(pending),next.challengeToken);
+    const count=api.messages.length;await Promise.all([1,2].map(()=>api.call('resendMfaLoginSms',{challengeToken:next.challengeToken})));assert.equal(api.messages.length,count+1);
+  }finally{api.close();}
+});

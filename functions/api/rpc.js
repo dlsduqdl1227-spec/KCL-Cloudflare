@@ -1,4 +1,5 @@
 import {randomBase32,matchTotp,encryptTotpSecret,decryptTotpSecret,recoveryDigest,generateRecoveryCodes} from '../../lib/totp.mjs';
+import {KCR_CLASS_ACTIONS,runKcrClassAction} from '../../lib/kcr-class.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -137,7 +138,7 @@ function actorCanSeeParticipantIdentity_(actor, code) {
 
 export async function onRequestPost(context) {
   const { request } = context;
-  const env = {...context.env,__kclCookieSession:readOperationalCookie_(request)};
+  const env = {...context.env,__kclCookieSession:readOperationalCookie_(request),__kcrClassCookie:readOperationalCookie_(request,'__Host-kcr_class_session')};
   try {
     if (!isTrustedOrigin_(request)) {
       return json({ success: false, message: '허용되지 않은 요청 출처입니다.' }, 403, request);
@@ -174,6 +175,8 @@ export async function onRequestPost(context) {
     const response=json(result,200,request,new Set([env.__kclCookieSession,env.__kclSetSession].filter(Boolean)));
     if(env.__kclSetSession)response.headers.set('Set-Cookie',operationalSessionCookie_(env.__kclSetSession));
     if(env.__kclClearSession)response.headers.set('Set-Cookie',operationalSessionCookie_('',0));
+    if(env.__kcrClassSetSession)response.headers.append('Set-Cookie',operationalSessionCookie_(env.__kcrClassSetSession,21600,'__Host-kcr_class_session'));
+    if(env.__kcrClassClearSession)response.headers.append('Set-Cookie',operationalSessionCookie_('',0,'__Host-kcr_class_session'));
     return response;
   } catch (err) {
     try { console.error('KCL_RPC_ERROR', err && err.stack ? err.stack : err); } catch (_) {}
@@ -608,6 +611,16 @@ async function ensureDefaultData(env) {
 }
 
 async function dispatch(action, args, env, request) {
+  if(KCR_CLASS_ACTIONS.includes(action)){
+    const actor=await getActor(env,args[1]);
+    return runKcrClassAction(action,args[0],{
+      env,actor,authArg:args[1],manager:!!actor&&!actor._paperEntry&&hasManageAccess(actor,'KCR'),allowed:!!actor&&!actor._paperEntry&&hasAccess(actor,'KCR'),
+      deps:{now:()=>Date.now(),uuid,hash:sha256Hex_,equal:timingSafeEqual_,classCookie:env.__kcrClassCookie,smsReady:mfaSmsReady_(env),
+        setClassSession:token=>{env.__kcrClassSetSession=token;},clearClassSession:()=>{env.__kcrClassClearSession=true;},
+        limit:async(key,count,seconds)=>(await authRateLimit_(env,key,count,seconds)).ok,ip:await sha256Hex_(clientIp_(request)),
+        sms:(to,text,meta)=>sendSms_(env,to,text,meta),audit:(...values)=>logSecurityEvent_(env,...values)}
+    });
+  }
   const hasPaperToken=value=>typeof value==='string'?value.startsWith('paper-entry-'):Array.isArray(value)?value.some(hasPaperToken):value&&typeof value==='object'?Object.values(value).some(hasPaperToken):false;
   const paperActions=['getPaperEntryBootstrap','getConfig','getParticipantAssignments','getKcrStationEvaluationState','checkIkrcFinalJudgeAccess','getKtccFinalTeams','submitScores','submitWithSignature','getKcacSharedPhotos'];
   if(hasPaperToken(args)&&!paperActions.includes(action)&&!/^generate(?:Cupping|Kbc|Kcac|Mob|Ikrc)Comment$/.test(action))return {success:false,message:'이 권한은 선택한 심사위원의 수기 평가 입력에만 사용할 수 있습니다.'};
@@ -639,6 +652,10 @@ async function dispatch(action, args, env, request) {
     adminLogin: () => adminLogin(env, args[0], args[1], args[2], request),
     getAccountSecurityStatus: () => getAccountSecurityStatus_(env,args[0]),
     beginMfaEnrollment: () => beginMfaEnrollment_(env,args[0],args[1],request),
+    beginSmsMfaEnrollment: () => beginSmsMfaEnrollment_(env,args[0],args[1],request),
+    completeSmsMfaEnrollment: () => completeSmsMfaEnrollment_(env,args[0],args[1],request),
+    resendMfaLoginSms: () => resendMfaLoginSms_(env,args[0],request),
+    requestMfaManagementSms: () => requestMfaManagementSms_(env,args[0],request),
     completeMfaEnrollment: () => completeMfaEnrollment_(env,args[0],args[1],request),
     cancelMfaEnrollment: () => cancelMfaEnrollment_(env,args[0],args[1]),
     verifyMfaLogin: () => verifyMfaLogin_(env,args[0],request),
@@ -1318,7 +1335,7 @@ async function judgeLogin(env, name, phone, securityCode = '', request = null, v
   if (!name) return { success: false, message: '이름을 입력해주세요.' };
   if (!phone) return { success: false, message: '연락처를 입력해주세요.' };
   const phoneLimit = await authRateLimit_(env, 'login-phone:' + await sha256Hex_(phone), 20, 10 * 60);
-  const ipLimit = await authRateLimit_(env, 'login-ip:' + await sha256Hex_(clientIp_(request) || 'unknown'), 80, 10 * 60);
+  const ipLimit = await authRateLimit_(env, 'login-ip:' + await sha256Hex_(clientIp_(request) || 'unknown'), 600, 10 * 60);
   if (!phoneLimit.ok || !ipLimit.ok) return { success: false, message: '로그인 시도가 많습니다. 잠시 후 다시 시도해주세요.' };
   const securityCheck = await verifyLoginSecurityCode_(env, securityCode);
   if (!securityCheck.success) {
@@ -1411,11 +1428,11 @@ async function issueSession(env, kind, payload, seconds) {
 const MFA_SETTING_PREFIX_='security.mfa.v1:';
 const MFA_LOGIN_KIND_='MFA_LOGIN_V1';
 const MFA_ENROLL_KIND_='MFA_ENROLL_V1';
-function readOperationalCookie_(request){
-  const match=String(request?.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-kcl_session=([a-f0-9]{32})(?:;|$)/);
+function readOperationalCookie_(request,name='__Host-kcl_session'){
+  const match=String(request?.headers.get('Cookie')||'').match(new RegExp('(?:^|;\\s*)'+name+'=([a-f0-9]{32})(?:;|$)'));
   return match?match[1]:'';
 }
-function operationalSessionCookie_(token,maxAge=21600){return '__Host-kcl_session='+token+'; Path=/; Max-Age='+maxAge+'; Secure; HttpOnly; SameSite=Strict';}
+function operationalSessionCookie_(token,maxAge=21600,name='__Host-kcl_session'){return name+'='+token+'; Path=/; Max-Age='+maxAge+'; Secure; HttpOnly; SameSite=Strict';}
 function mfaMaster_(env){const value=safeStr(env.KCL_SECURITY_MASTER_SECRET||env.KCL_LOGIN_SECURITY_PEPPER);return new TextEncoder().encode(value).length>=32?value:'';}
 async function mfaPrincipal_(actor){return sha256Hex_('KCL operator v1\0'+normalizePersonName_(actor?.name||actor?.judgeName)+'\0'+normalizePhone(actor?.phone));}
 async function mfaCredential_(env,actor){
@@ -1429,7 +1446,7 @@ async function mfaCredential_(env,actor){
   const principal=principals[0]||derived,key=MFA_SETTING_PREFIX_+principal;
   const row=key===derivedKey?settings.find(row=>row.setting_key===key):await env.DB.prepare('SELECT setting_value FROM system_settings WHERE setting_key=?').bind(key).first();
   const record=row?parseJson(row.setting_value,null):null;
-  if(row&&(!record||typeof record.version!=='string'||typeof record.enabled!=='boolean'||(record.enabled&&(!record.secret||!Array.isArray(record.recoveryHashes)))))throw new Error('INVALID_MFA_CREDENTIAL');
+  if(row&&(!record||typeof record.version!=='string'||typeof record.enabled!=='boolean'||(record.enabled&&(!Array.isArray(record.recoveryHashes)||(record.method==='sms'?!/^01\d{8,9}$/.test(record.smsPhone||''):!record.secret)))))throw new Error('INVALID_MFA_CREDENTIAL');
   return {principal,key,raw:row?row.setting_value:null,record,operatorIds:ids};
 }
 async function mfaFailure_(env,principal,request,message='인증번호 또는 복구 코드를 확인해주세요.'){
@@ -1437,7 +1454,7 @@ async function mfaFailure_(env,principal,request,message='인증번호 또는 �
   return {success:false,code:'MFA_VERIFICATION_FAILED',message};
 }
 async function mfaAttemptAllowed_(env,principal,request){
-  const [account,ip]=await Promise.all([authRateLimit_(env,'mfa-account:'+principal,12,300),authRateLimit_(env,'mfa-ip:'+await sha256Hex_(clientIp_(request)),60,300)]);
+  const [account,ip]=await Promise.all([authRateLimit_(env,'mfa-account:'+principal,12,300),authRateLimit_(env,'mfa-ip:'+await sha256Hex_(clientIp_(request)),600,300)]);
   return account.ok&&ip.ok;
 }
 async function authRateLimit_(env,key,limit,windowSeconds){
@@ -1455,8 +1472,17 @@ async function authRateLimit_(env,key,limit,windowSeconds){
 async function finishFirstFactorLogin_(env,actor,request){
   const credential=await mfaCredential_(env,actor);
   if(credential.record?.enabled){
-    const challenge=await issueSession(env,MFA_LOGIN_KIND_,{principal:credential.principal,version:credential.record.version,actor},300);
-    return {success:false,mfaRequired:true,challengeToken:challenge,expiresIn:300,message:'인증 앱의 6자리 번호 또는 일회용 복구 코드로 로그인을 완료해주세요.'};
+    const pending={principal:credential.principal,version:credential.record.version,actor};
+    if(credential.record.method==='sms'){
+      if(credential.record.smsPhone!==normalizePhone(actor.phone)){pending.smsUnavailable=true;pending.phoneChanged=true;}
+      else{
+        const sent=await mfaCreateSmsProof_(env,actor,request);
+        pending.smsSentAt=nowIso();
+        if(!sent.success)pending.smsUnavailable=true;else pending.sms=sent.proof;
+      }
+    }
+    const challenge=await issueSession(env,MFA_LOGIN_KIND_,pending,300);
+    return {success:false,mfaRequired:true,mfaMethod:credential.record.method||'totp',maskedPhone:maskPhone_(credential.record.smsPhone||actor.phone),smsUnavailable:!!pending.smsUnavailable,phoneChanged:!!pending.phoneChanged,challengeToken:challenge,expiresIn:300,message:pending.phoneChanged?'연락처가 변경되어 복구 코드로 확인해야 합니다.':pending.smsUnavailable?'문자 발송을 확인하지 못했습니다. 잠시 후 다시 받거나 미사용 복구 코드로 로그인할 수 있습니다.':'6자리 인증번호 또는 일회용 복구 코드로 로그인을 완료해주세요.'};
   }
   if(credential.record){actor={...actor,mfaVersion:credential.record.version};env.__kclSetSession=await issueSession(env,'judge',actor,21600);actor.judgeToken=env.__kclSetSession;}
   else {
@@ -1474,7 +1500,7 @@ async function getAccountSecurityStatus_(env,actorArg){
   const actor=await getActor(env,actorArg);
   if(!actor||actor._paperEntry)return {success:false,message:'운영 계정으로 다시 로그인해주세요.'};
   const credential=await mfaCredential_(env,actor);
-  return {success:true,configured:!!mfaMaster_(env),enabled:!!credential.record?.enabled,enabledAt:credential.record?.enabledAt||'',recoveryCodesRemaining:credential.record?.enabled?credential.record.recoveryHashes.length:0,isAdmin:hasAdmin(actor),reauthenticationRequired:!await mfaRecentFirstFactor_(env,actor),actor};
+  return {success:true,configured:mfaSmsReady_(env),smsReady:mfaSmsReady_(env),method:credential.record?.enabled?(credential.record.method||'totp'):'sms',maskedPhone:maskPhone_(credential.record?.smsPhone||actor.phone),enabled:!!credential.record?.enabled,enabledAt:credential.record?.enabledAt||'',recoveryCodesRemaining:credential.record?.enabled?credential.record.recoveryHashes.length:0,isAdmin:hasAdmin(actor),reauthenticationRequired:!await mfaRecentFirstFactor_(env,actor),actor};
 }
 async function mfaRecentFirstFactor_(env,actor){
   const session=await env.DB.prepare("SELECT payload_json,created_at FROM sessions WHERE token=? AND kind IN ('judge','admin') AND expires_at>?").bind(actor.judgeToken,nowIso()).first();
@@ -1490,6 +1516,7 @@ async function mfaVerifyFirstFactor_(env,actor,input,request){
   return checked?.success&&await mfaPrincipal_(checked)===await mfaPrincipal_(actor);
 }
 async function beginMfaEnrollment_(env,input,actorArg,request){
+  if(env.KCL_ENABLE_AUTHENTICATOR_ENROLLMENT!=='true')return {success:false,message:'새 2단계 인증 등록은 휴대폰 문자인증을 사용해주세요.'};
   const actor=await getActor(env,actorArg);
   if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 로그인해주세요.'};
   if(!mfaMaster_(env))return {success:false,code:'MFA_SETUP_REQUIRED',message:'서버의 2단계 인증 암호화 키 설정이 필요합니다. 현재 로그인은 유지됩니다. 운영 책임자에게 문의해주세요.'};
@@ -1501,19 +1528,82 @@ async function beginMfaEnrollment_(env,input,actorArg,request){
   await logSecurityEvent_(env,'MFA_ENROLLMENT_STARTED',actor.name,credential.principal,'PENDING','개인 인증 앱 등록 시작');
   return {success:true,challengeToken:challenge,secret,otpauthUri:'otpauth://totp/'+encodeURIComponent('KCL:'+actor.name)+'?secret='+secret+'&issuer=KCL&algorithm=SHA1&digits=6&period=30',expiresIn:300};
 }
+function mfaSmsReady_(env){return smsProvider_(env)==='solapi'&&!!(env.SOLAPI_API_KEY&&env.SOLAPI_API_SECRET&&(env.SOLAPI_FROM||env.SMS_FROM));}
+async function mfaCreateSmsProof_(env,actor,request){
+  if(!mfaSmsReady_(env))return {success:false,message:'문자 발송 연결을 확인해주세요. 기존 미등록 계정 로그인은 유지됩니다.'};
+  const principal=await mfaPrincipal_(actor);
+  const limits=await Promise.all([authRateLimit_(env,'mfa-sms:'+principal,6,600),authRateLimit_(env,'mfa-sms-ip:'+await sha256Hex_(clientIp_(request)),600,600)]);
+  if(limits.some(limit=>!limit.ok))return {success:false,message:'인증 문자 요청이 많습니다. 잠시 후 다시 시도해주세요.'};
+  const bytes=new Uint32Array(1);do{crypto.getRandomValues(bytes);}while(bytes[0]>=4294000000);
+  const code=String(bytes[0]%1000000).padStart(6,'0'),salt=uuid(),proof={salt,hash:await sha256Hex_(salt+'\0'+code)};
+  const sent=await sendSms_(env,normalizePhone(actor.phone),'[KCL] 로그인 확인 인증번호 ['+code+'] · 5분 이내 입력해주세요.',{competition_code:'ALL',recipient_name:actor.name,purpose:'mfa-otp'});
+  if(!sent.success||sent.devMode)return {success:false,message:'인증 문자를 발송하지 못했습니다. 연결 상태를 확인한 후 다시 시도해주세요.'};
+  return {success:true,proof};
+}
+async function beginSmsMfaEnrollment_(env,input,actorArg,request){
+  const actor=await getActor(env,actorArg);if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 로그인해주세요.'};
+  const credential=await mfaCredential_(env,actor);
+  if(credential.record?.enabled)return {success:false,message:'이미 2단계 인증을 사용 중입니다. 변경이 필요하면 현재 인증으로 확인 후 해제해주세요.'};
+  if(!await mfaVerifyFirstFactor_(env,actor,input,request))return {success:false,code:'MFA_REAUTH_REQUIRED',message:'현재 로그인 정보를 한 번 확인해주세요.'};
+  const sent=await mfaCreateSmsProof_(env,actor,request);if(!sent.success)return sent;
+  const pending={principal:credential.principal,expected:credential.raw,ownerTokenHash:await sha256Hex_(actor.judgeToken),smsPhone:normalizePhone(actor.phone),sms:sent.proof};
+  const challenge=await issueSession(env,'MFA_SMS_ENROLL_V1',pending,300);
+  return {success:true,challengeToken:challenge,maskedPhone:maskPhone_(actor.phone),expiresIn:300,message:'등록된 휴대폰으로 인증번호를 보냈습니다.'};
+}
+async function completeSmsMfaEnrollment_(env,input,actorArg,request){
+  const actor=await getActor(env,actorArg);if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 다시 로그인해주세요.'};
+  const credential=await mfaCredential_(env,actor);
+  if(!await mfaAttemptAllowed_(env,credential.principal,request))return {success:false,message:'인증 시도가 많습니다. 잠시 후 다시 시도해주세요.'};
+  const token=safeStr(input?.challengeToken),row=await env.DB.prepare('SELECT payload_json FROM sessions WHERE token=? AND kind=? AND expires_at>?').bind(token,'MFA_SMS_ENROLL_V1',nowIso()).first(),pending=parseJson(row?.payload_json,null);
+  if(!pending||pending.principal!==credential.principal||pending.expected!==credential.raw||pending.ownerTokenHash!==await sha256Hex_(actor.judgeToken)||pending.smsPhone!==normalizePhone(actor.phone)||credential.record?.enabled)return {success:false,message:'등록 요청이 만료되었거나 계정이 변경되었습니다. 처음부터 다시 시작해주세요.'};
+  const code=safeStr(input?.code);
+  if(!/^\d{6}$/.test(code)||!timingSafeEqual_(await sha256Hex_(pending.sms.salt+'\0'+code),pending.sms.hash))return mfaFailure_(env,credential.principal,request,'문자로 받은 6자리 번호를 확인해주세요.');
+  const recovery=await generateRecoveryCodes(credential.principal),record={version:uuid(),method:'sms',enabled:true,smsPhone:pending.smsPhone,recoverySalt:recovery.salt,recoveryHashes:recovery.hashes,enabledAt:nowIso()};
+  const result=await mfaCommit_(env,{credential,record,actor,baseToken:actor.judgeToken,pending:{token,kind:'MFA_SMS_ENROLL_V1',raw:row.payload_json}});
+  if(!result.success)return result;
+  await logSecurityEvent_(env,'MFA_ENABLED',actor.name,credential.principal,'SUCCESS','문자 2단계 인증 사용 설정');
+  return {...result,recoveryCodes:recovery.codes,message:'문자 2단계 인증을 설정했습니다. 다음 로그인부터 문자 번호로 확인합니다.'};
+}
+async function resendMfaLoginSms_(env,input,request){
+  const token=safeStr(input?.challengeToken),row=await env.DB.prepare('SELECT payload_json FROM sessions WHERE token=? AND kind=? AND expires_at>?').bind(token,MFA_LOGIN_KIND_,nowIso()).first(),pending=parseJson(row?.payload_json,null);
+  if(!pending?.actor)return {success:false,message:'로그인 요청이 만료되었습니다. 다시 로그인해주세요.'};
+  const credential=await mfaCredential_(env,pending.actor);
+  if(!credential.record?.enabled||credential.record.method!=='sms'||credential.record.version!==pending.version||credential.record.smsPhone!==normalizePhone(pending.actor.phone))return {success:false,message:'등록된 인증 정보를 다시 확인해주세요. 복구 코드를 사용할 수 있습니다.'};
+  if(Date.now()-Date.parse(pending.smsSentAt||'')<60000)return {success:false,message:'이전 문자 요청 후 1분이 지나면 다시 받을 수 있습니다.'};
+  const locked={...pending,sms:null,smsSentAt:nowIso()};
+  const claimed=await env.DB.prepare('UPDATE sessions SET payload_json=? WHERE token=? AND kind=? AND payload_json=?').bind(JSON.stringify(locked),token,MFA_LOGIN_KIND_,row.payload_json).run();
+  if(Number(claimed.meta?.changes)!==1)return {success:false,message:'다른 요청에서 문자를 처리 중입니다. 가장 최근에 받은 번호를 사용해주세요.'};
+  const sent=await mfaCreateSmsProof_(env,pending.actor,request);if(!sent.success)return sent;
+  const updated={...locked,sms:sent.proof,smsUnavailable:false};
+  const result=await env.DB.prepare('UPDATE sessions SET payload_json=? WHERE token=? AND kind=? AND payload_json=?').bind(JSON.stringify(updated),token,MFA_LOGIN_KIND_,JSON.stringify(locked)).run();
+  if(Number(result.meta?.changes)!==1)return {success:false,message:'로그인 요청이 변경되었습니다. 다시 로그인해주세요.'};
+  return {success:true,message:'인증 문자를 다시 보냈습니다. 가장 최근에 받은 번호를 입력해주세요.'};
+}
+async function requestMfaManagementSms_(env,actorArg,request){
+  const actor=await getActor(env,actorArg);if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 로그인해주세요.'};
+  const credential=await mfaCredential_(env,actor);
+  if(!credential.record?.enabled||credential.record.method!=='sms'||credential.record.smsPhone!==normalizePhone(actor.phone))return {success:false,message:'등록된 휴대폰 인증을 사용할 수 없습니다. 미사용 복구 코드로 확인해주세요.'};
+  const sent=await mfaCreateSmsProof_(env,actor,request);if(!sent.success)return sent;
+  const token=await issueSession(env,'MFA_SMS_MANAGE_V1',{principal:credential.principal,version:credential.record.version,ownerTokenHash:await sha256Hex_(actor.judgeToken),sms:sent.proof},300);
+  return {success:true,challengeToken:token,message:'등록된 휴대폰으로 확인 번호를 보냈습니다.'};
+}
 async function cancelMfaEnrollment_(env,input,actorArg){
   const actor=await getActor(env,actorArg);if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 다시 로그인해주세요.'};
-  const token=safeStr(input?.challengeToken),row=await env.DB.prepare('SELECT payload_json FROM sessions WHERE token=? AND kind=?').bind(token,MFA_ENROLL_KIND_).first(),pending=parseJson(row?.payload_json,null);
+  const token=safeStr(input?.challengeToken),row=await env.DB.prepare('SELECT kind,payload_json FROM sessions WHERE token=? AND kind IN (?,?)').bind(token,MFA_ENROLL_KIND_,'MFA_SMS_ENROLL_V1').first(),pending=parseJson(row?.payload_json,null);
   if(pending&&(pending.principal!==(await mfaCredential_(env,actor)).principal||pending.ownerTokenHash!==await sha256Hex_(actor.judgeToken)))return {success:false,message:'본인의 등록 요청만 취소할 수 있습니다.'};
-  await env.DB.prepare('DELETE FROM sessions WHERE token=? AND kind=?').bind(token,MFA_ENROLL_KIND_).run();return {success:true};
+  if(row)await env.DB.prepare('DELETE FROM sessions WHERE token=? AND kind=?').bind(token,row.kind).run();return {success:true};
 }
-async function mfaFactorResult_(env,credential,input){
+async function mfaFactorResult_(env,credential,input,smsProof=null){
   const code=safeStr(input?.code);
   if(input?.useRecovery===true){
     const hash=await recoveryDigest(credential.principal,credential.record.recoverySalt,code);let index=-1;
     credential.record.recoveryHashes.forEach((value,i)=>{if(timingSafeEqual_(value,hash))index=i;});
     if(index<0)return {ok:false};
     return {ok:true,usedRecovery:true,record:{...credential.record,recoveryHashes:credential.record.recoveryHashes.filter((_,i)=>i!==index)}};
+  }
+  if(credential.record.method==='sms'){
+    if(!smsProof||!/^\d{6}$/.test(code))return {ok:false};
+    return timingSafeEqual_(await sha256Hex_(smsProof.salt+'\0'+code),smsProof.hash)?{ok:true,usedRecovery:false,record:{...credential.record}}:{ok:false};
   }
   if(!mfaMaster_(env))return {ok:false,setupRequired:true};
   let secret;try{secret=await decryptTotpSecret(mfaMaster_(env),credential.principal,credential.record.secret);}catch{return {ok:false,setupRequired:true};}
@@ -1564,7 +1654,7 @@ async function verifyMfaLogin_(env,input,request){
   if(!credential.record?.enabled||credential.record.version!==pending.version||credential.principal!==pending.principal)return mfaFailure_(env,credential.principal,request);
   const actor=await hydrateActorFromOperators_(env,pending.actor);
   if(!actor||(hasAdmin(actor)&&!/^admin-|^compat-phone-password/.test(safeStr(pending.actor.authMode))))return {success:false,message:'현재 계정 권한을 다시 확인해주세요. 처음부터 로그인해야 합니다.'};
-  const factor=await mfaFactorResult_(env,credential,input);
+  const factor=await mfaFactorResult_(env,credential,input,pending.sms);
   if(!factor.ok)return mfaFailure_(env,credential.principal,request,factor.setupRequired?'인증 앱 설정 키 확인이 필요합니다. 복구 코드를 사용하거나 운영 책임자에게 문의해주세요.':undefined);
   const result=await mfaCommit_(env,{credential,record:factor.record,actor,pending:{token,kind:MFA_LOGIN_KIND_,raw:row.payload_json}});
   if(!result.success)return result;
@@ -1577,11 +1667,17 @@ async function changeMfaSettings_(env,input,actorArg,disable,request){
   const credential=await mfaCredential_(env,actor);
   if(!credential.record?.enabled)return {success:false,message:'등록된 인증 앱이 없습니다.'};
   if(!await mfaAttemptAllowed_(env,credential.principal,request)||!await mfaVerifyFirstFactor_(env,actor,{...input,useRecentLogin:false},request))return {success:false,message:'현재 로그인 정보와 인증번호를 다시 확인해주세요.'};
-  const factor=await mfaFactorResult_(env,credential,input);
+  let smsPending=null;
+  if(credential.record.method==='sms'&&input?.useRecovery!==true){
+    const token=safeStr(input?.smsChallengeToken),row=await env.DB.prepare('SELECT payload_json FROM sessions WHERE token=? AND kind=? AND expires_at>?').bind(token,'MFA_SMS_MANAGE_V1',nowIso()).first(),value=parseJson(row?.payload_json,null);
+    if(!value||value.principal!==credential.principal||value.version!==credential.record.version||value.ownerTokenHash!==await sha256Hex_(actor.judgeToken))return {success:false,message:'문자 인증번호를 먼저 요청해주세요.'};
+    smsPending={token,kind:'MFA_SMS_MANAGE_V1',raw:row.payload_json,value};
+  }
+  const factor=await mfaFactorResult_(env,credential,input,smsPending?.value.sms);
   if(!factor.ok)return mfaFailure_(env,credential.principal,request);
   const recovery=disable?null:await generateRecoveryCodes(credential.principal);
   const record=disable?{version:uuid(),enabled:false,disabledAt:nowIso()}:{...factor.record,version:uuid(),recoverySalt:recovery.salt,recoveryHashes:recovery.hashes};
-  const result=await mfaCommit_(env,{credential,record,actor,baseToken:actor.judgeToken});
+  const result=await mfaCommit_(env,{credential,record,actor,baseToken:actor.judgeToken,pending:smsPending});
   if(!result.success)return result;
   await logSecurityEvent_(env,disable?'MFA_DISABLED':'MFA_RECOVERY_ROTATED',actor.name,credential.principal,'SUCCESS',disable?'개인 인증 앱 해제 · 이전 세션 만료':'복구 코드 교체 · 이전 코드와 세션 만료');
   return {...result,...(recovery?{recoveryCodes:recovery.codes}:{}),message:disable?'2단계 인증을 해제했습니다. 새 장치의 인증 앱을 다시 등록할 수 있습니다.':'복구 코드를 새로 발급했습니다. 이전 복구 코드는 더 이상 사용할 수 없습니다.'};
@@ -5277,7 +5373,7 @@ function scoreBackupRowOut_(code, item, headers) {
   }, base);
 }
 const ALL_BACKUP_KIND_='ADMIN_ALL_BACKUP_V1';
-const BACKUP_AUX_KINDS_=['KTCC_HIDDEN_MISSION','KTCC_FINAL_DECISION','MOB_CALIBRATION_CHECK','IKRC_CALIBRATION_CHECK','IKRC_OFFICIAL_CALIBRATION_CHECK','IKRC_STATION_FINALIZATION','IKRC_SEED_MATCH','IKRC_SEED_RESULT','IKRC_OFFICIAL_SELECTION','OFFICIAL_RANKING_OVERRIDE','PAPER_ENTRY_ARCHIVE','IKRC_SEED_MATCH_ARCHIVE'];
+const BACKUP_AUX_KINDS_=['KTCC_HIDDEN_MISSION','KTCC_FINAL_DECISION','MOB_CALIBRATION_CHECK','IKRC_CALIBRATION_CHECK','IKRC_OFFICIAL_CALIBRATION_CHECK','IKRC_STATION_FINALIZATION','IKRC_SEED_MATCH','IKRC_SEED_RESULT','IKRC_OFFICIAL_SELECTION','OFFICIAL_RANKING_OVERRIDE','PAPER_ENTRY_ARCHIVE','IKRC_SEED_MATCH_ARCHIVE','KCR_CLASS_CANDIDATE_V1','KCR_CLASS_EXAM_V1','KCR_CLASS_ASSESSMENT_V1','KCR_CLASS_NOTICE_V1'];
 function allBackupDatasets_(){
   const codes=COMPETITION_CODES.map(code=>"'"+code+"'").join(',');
   return [
@@ -5286,7 +5382,7 @@ function allBackupDatasets_(){
     {key:'participants',table:'participants',where:'competition_code IN ('+codes+')',limit:100},
     {key:'scores',table:'scores',where:'competition_code IN ('+codes+')',limit:10},
     {key:'operating_records',table:'sessions',where:'kind IN ('+BACKUP_AUX_KINDS_.map(kind=>"'"+kind+"'").join(',')+')',limit:10},
-    {key:'operating_settings',table:'system_settings',where:"setting_key IN ('ikrc_final_judge_roster','moc_final_official_ranks_20261114_v1','teamlead_debrief_preview_enabled') OR setting_key LIKE 'registry_batch_trash:%'",limit:50}
+    {key:'operating_settings',table:'system_settings',where:"setting_key IN ('ikrc_final_judge_roster','moc_final_official_ranks_20261114_v1','teamlead_debrief_preview_enabled') OR setting_key LIKE 'registry_batch_trash:%' OR setting_key LIKE 'kcr.class.v1:%'",limit:50}
   ];
 }
 async function requireAllBackupAdmin_(env,actorArg){
@@ -9342,7 +9438,8 @@ async function sendSolapiSms_(env, to, text, meta = {}) {
     });
     const raw = await resp.text();
     payload = parseJson(raw, { raw });
-    ok = resp.ok;
+    ok = resp.ok && !(Array.isArray(payload?.failedMessageList)&&payload.failedMessageList.length)
+      && !(Number(payload?.groupInfo?.count?.registeredFailed||0)>0) && !payload?.errorCode;
     await logSms_(env, { provider: 'solapi', phone: to, text, status: ok ? 'SENT' : 'FAILED', response: payload, ...meta });
     if (!ok) return { success: false, provider: 'solapi', message: payload && (payload.message || payload.errorMessage || payload.errorCode) || ('HTTP ' + resp.status), safeDetail: payload };
     return { success: true, provider: 'solapi', safeDetail: payload };
@@ -9367,10 +9464,13 @@ async function hmacSha256Hex_(secret, message) {
 }
 async function logSms_(env, data) {
   try {
+    const isOtp=/otp/i.test(safeStr(data.purpose||'otp'));
+    const message=isOtp?'[인증번호 내용 비공개]':safeStr(data.text);
+    const response=isOtp?{redacted:true,status:safeStr(data.status)}:data.response||{};
     await env.DB.prepare(`INSERT INTO sms_logs (provider, competition_code, recipient_name, phone, purpose, status, message, response_json, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(
         safeStr(data.provider), safeStr(data.competition_code), safeStr(data.recipient_name), normalizePhone(data.phone), safeStr(data.purpose || 'otp'),
-        safeStr(data.status), safeStr(data.text), JSON.stringify(data.response || {}), nowIso()
+        safeStr(data.status), message, JSON.stringify(response), nowIso()
       ).run();
   } catch (e) {}
 }

@@ -2,6 +2,7 @@ import {createRpcFixture} from './rpc-fixture.mjs';
 import {totpAt} from '../../lib/totp.mjs';
 export async function createMfaFixture(options={}){
   const api=await createRpcFixture(options);api.env.KCL_SECURITY_MASTER_SECRET='synthetic-tests-only-master-key-318-not-a-live-secret';
+  api.env.KCL_ENABLE_AUTHENTICATOR_ENROLLMENT='true';
   let cookie='';
   async function call(action,...args){
     const response=await api.handle({action,args},{headers:cookie?{Cookie:cookie}:{}}),body=await response.json();

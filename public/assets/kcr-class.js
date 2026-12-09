@@ -1,0 +1,187 @@
+(function(){
+  'use strict';
+  var state=null,management=null,bank=null,questionIndex=0,tab='candidate',pending=new Map(),saving=false,savePaused=false,submitting=false,loginChallenge='',preview=null,sending=false,stopSending=false,timer=null,clockBase=0,clockRemaining=0,contextRevision=0,configDirty=false,noticeDirty=false;
+  var $=function(id){return document.getElementById(id);};
+  function cohort(){return $('class-year').value+'-Q'+$('class-quarter').value;}
+  function actor(){return Object.assign({classToken:'cookie'},KCLAccount.savedActor()||{});}
+  function rpc(action,input){return KCLAccount.rpc(action,[Object.assign({cohort:cohort()},input||{}),actor()]);}
+  function success(result){if(!result?.success)throw new Error(result?.message||'요청을 완료하지 못했습니다.');return result;}
+  function notice(message,error){$('class-notice').textContent=message;$('class-notice').classList.toggle('error',!!error);}
+  function node(tag,text,className){var element=document.createElement(tag);if(text!==undefined)element.textContent=text;if(className)element.className=className;return element;}
+  function button(text,run,className){var element=node('button',text,className||'secondary');element.type='button';element.onclick=run;return element;}
+  function busy(form,value){form.querySelectorAll('button').forEach(function(el){el.disabled=value;});}
+  function switchTab(name){if(sending)return;tab=name;document.querySelectorAll('[data-class-panel]').forEach(function(panel){panel.hidden=panel.dataset.classPanel!==name;});document.querySelectorAll('[data-class-tab]').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.classTab===name));});}
+  function clearManagement(){management=null;bank=null;configDirty=noticeDirty=false;['class-config-form','class-candidate-form','class-notice-form','class-assessment-form'].forEach(id=>$(id).reset());['class-bank-review','class-roster','class-message-targets','class-message-previews','class-message-history','class-theory-result'].forEach(id=>$(id).replaceChildren());$('class-result-candidate').replaceChildren(new Option('응시자를 선택해주세요',''));$('class-result-detail').hidden=true;$('class-message-preview-area').hidden=true;preview=null;}
+  function draftKey(){return state?.attempt?'kcrClassDraft:'+state.attempt.id:'';}
+  function saveDraft(){try{var key=draftKey();if(key){if(pending.size)localStorage.setItem(key,JSON.stringify({revision:state.attempt.revision,answers:Array.from(pending)}));else localStorage.removeItem(key);}}catch{}}
+  function restoreDraft(){
+    pending.clear();savePaused=false;try{
+      var saved=JSON.parse(localStorage.getItem(draftKey())||'null');if(!saved||state.attempt.status!=='RUNNING')return;
+      for(var pair of saved.answers||[]){if(state.attempt.questions.some(q=>q.id===pair[0])&&Number.isInteger(pair[1])&&pair[1]>=0&&pair[1]<=3&&state.attempt.answers[pair[0]]!==pair[1]){pending.set(pair[0],pair[1]);state.attempt.answers[pair[0]]=pair[1];}}
+      savePaused=pending.size>0&&saved.revision!==state.attempt.revision;
+    }catch{}
+    if(pending.size)showQuestion(questionIndex);
+    if(savePaused){$('class-save-state').textContent='이 기기에 미저장 선택이 있습니다. 현재 문항을 확인하고 다시 저장해주세요.';$('class-retry-save').hidden=false;}else if(pending.size)flushAnswers();
+  }
+  function clock(attempt){clockBase=performance.now();clockRemaining=Math.max(0,Date.parse(attempt.deadlineAt)-Date.parse(attempt.serverNow));}
+  function renderNumbers(){
+    var attempt=state.attempt,strip=$('class-question-numbers');strip.replaceChildren();
+    attempt.questions.forEach(function(q,index){var chip=button(String(index+1),function(){showQuestion(index);},Object.hasOwn(attempt.answers,q.id)?'answered':'');chip.setAttribute('aria-label',(index+1)+'번 문항'+(Object.hasOwn(attempt.answers,q.id)?' · 선택함':''));chip.setAttribute('aria-current',String(index===questionIndex));strip.appendChild(chip);});
+    $('class-answer-count').textContent=Object.keys(attempt.answers).length+' / 25문항 선택';
+  }
+  function showQuestion(index){
+    if(!state?.attempt)return;questionIndex=Math.max(0,Math.min(index,state.attempt.questions.length-1));
+    var attempt=state.attempt,q=attempt.questions[questionIndex];$('class-question-text').textContent=(questionIndex+1)+'. '+q.prompt;$('class-question-progress').textContent=(questionIndex+1)+' / 25문항';
+    var choices=$('class-choices');choices.replaceChildren();
+    q.choices.forEach(function(choice,i){var label=node('label',undefined,'class-choice'),input=document.createElement('input');input.type='radio';input.name='class-answer';input.value=String(i);input.checked=attempt.answers[q.id]===i;input.disabled=attempt.status!=='RUNNING';input.onchange=function(){if(input.checked)choose(q.id,i);};label.append(input,node('span',String(i+1)+'. '+choice));choices.appendChild(label);});
+    $('class-previous').disabled=questionIndex===0;$('class-next').disabled=questionIndex===24;renderNumbers();
+    var current=$('class-question-numbers').querySelector('[aria-current=true]');if(current){var strip=$('class-question-numbers');strip.scrollLeft=Math.max(0,current.offsetLeft-strip.offsetLeft-strip.clientWidth/2+current.clientWidth/2);}
+  }
+  function showQuestionMap(){
+    if(!state?.attempt)return;var dialog=node('dialog',undefined,'kcl-mfa-dialog class-question-map'),grid=node('div',undefined,'class-question-map-grid');dialog.setAttribute('aria-label','전체 문항 바로가기');dialog.append(node('h2','전체 문항 바로가기'),node('p','표시된 번호는 선택한 답안이 있는 문항입니다.'));
+    state.attempt.questions.forEach(function(q,i){var b=button(String(i+1),function(){showQuestion(i);close();},Object.hasOwn(state.attempt.answers,q.id)?'answered':'secondary');b.setAttribute('aria-label',(i+1)+'번 문항'+(Object.hasOwn(state.attempt.answers,q.id)?' · 선택함':''));b.setAttribute('aria-current',String(i===questionIndex));grid.appendChild(b);});
+    function close(){dialog.close();dialog.remove();$('class-question-map-open').focus();}
+    dialog.append(grid,button('닫기',close));dialog.addEventListener('cancel',function(event){event.preventDefault();close();});document.body.appendChild(dialog);dialog.showModal();
+  }
+  function choose(id,value){if(state?.attempt?.status!=='RUNNING'||clockRemaining-(performance.now()-clockBase)<=0)return;state.attempt.answers[id]=value;pending.set(id,value);saveDraft();renderNumbers();$('class-save-state').textContent='선택을 저장하고 있습니다…';if(!savePaused)flushAnswers();}
+  async function flushAnswers(){
+    if(saving||savePaused||!pending.size)return;saving=true;$('class-retry-save').hidden=true;
+    try{
+      while(pending.size&&state?.attempt?.status==='RUNNING'){
+        var pair=pending.entries().next().value,id=pair[0],value=pair[1],attempt=state.attempt;
+        var reply=await rpc('saveKcrClassAnswer',{attemptId:attempt.id,expectedRevision:attempt.revision,questionId:id,answer:value});
+        if(!reply.success){
+          if(reply.conflict&&reply.attempt?.answers[id]===value)reply.success=true;
+          else{if(reply.attempt){var local=Object.assign({},attempt.answers);state.attempt=reply.attempt;for(var [q,v]of pending)state.attempt.answers[q]=local[q]??v;clock(reply.attempt);}throw new Error(reply.message);}
+        }
+        state.attempt=reply.attempt;clock(reply.attempt);
+        if(pending.get(id)===value)pending.delete(id);
+        for(var [q,v]of pending)state.attempt.answers[q]=v;
+        saveDraft();
+        if(state.attempt.status==='SUBMITTED'){pending.clear();saveDraft();renderCandidate();return;}
+      }
+      $('class-save-state').textContent='선택한 답안을 저장했습니다.';
+    }catch(error){savePaused=true;saveDraft();$('class-save-state').textContent='아직 저장하지 못한 선택이 있습니다. '+(error.message||'연결을 확인해주세요.');$('class-retry-save').hidden=false;}
+    finally{saving=false;}
+  }
+  function tick(){
+    if(!state?.attempt||state.attempt.status!=='RUNNING')return;
+    var seconds=Math.max(0,Math.ceil((clockRemaining-(performance.now()-clockBase))/1000));$('class-timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');$('class-timer').classList.toggle('warning',seconds<=300);
+    if(!seconds&&!submitting)submitExam(true);
+  }
+  function renderCandidate(){
+    var map=document.querySelector('.class-question-map');if(map&&state.attempt?.status!=='RUNNING'){map.close();map.remove();}
+    clearInterval(timer);var hasCandidate=!!state.candidate,attempt=state.attempt;
+    $('class-login-card').hidden=hasCandidate;$('class-ready-card').hidden=!hasCandidate||!!attempt;$('class-exam').hidden=!attempt||attempt.status!=='RUNNING';$('class-submitted').hidden=!attempt||attempt.status!=='SUBMITTED';
+    if(hasCandidate){$('class-candidate-name').textContent=state.candidate.name+' · '+(state.candidate.affiliation||'소속 미입력');$('class-exam-title').textContent=state.title;$('class-start').disabled=!state.open||!state.bankReady||!state.candidate.enabled;$('class-start').textContent=state.open&&state.bankReady?'시험 시작':'시험 오픈 대기';}
+    if(attempt?.status==='RUNNING'){clock(attempt);showQuestion(questionIndex);tick();timer=setInterval(tick,1000);}else if(attempt){pending.clear();saveDraft();}
+  }
+  async function refresh(){
+    if(sending)return;
+    if(saving||pending.size){notice('미저장 선택을 먼저 저장한 뒤 새로고침해주세요.',true);return;}
+    var requested=cohort(),requestRevision=++contextRevision;
+    $('class-config-panel').inert=$('class-results-panel').inert=true;
+    try{
+      var result=success(await rpc('getKcrClassState',{cohort:requested}));if(requested!==cohort()||requestRevision!==contextRevision)return;
+      state=result;questionIndex=0;renderCandidate();if(state.attempt?.status==='RUNNING')restoreDraft();
+      $('class-tabs').hidden=!state.canManage;if(!state.canManage){tab='candidate';clearManagement();}switchTab(tab);
+      notice(state.configured?'선택한 분기 '+cohort().replace('-Q',' · ')+'분기입니다. 시험 점수는 응시자에게 표시하지 않습니다.':'아직 개설하지 않은 분기입니다. 운영진이 문항과 응시 명단을 준비한 후 시작할 수 있습니다.');
+      if(state.canManage)await loadManagement();
+    }catch(error){notice(error.message,true);}finally{if(requested===cohort()&&requestRevision===contextRevision)$('class-config-panel').inert=$('class-results-panel').inert=false;}
+  }
+  async function startExam(){if(!window.confirm('지금부터 30분이 시작됩니다. 새로고침해도 시간이 계속됩니다. 시험을 시작할까요?'))return;var b=$('class-start');b.disabled=true;try{state.attempt=success(await rpc('startKcrClassExam')).attempt;questionIndex=0;renderCandidate();}catch(e){notice(e.message,true);}finally{b.disabled=false;}}
+  async function submitExam(automatic){
+    if(submitting||!state?.attempt||state.attempt.status!=='RUNNING')return;
+    if(!automatic){await flushAnswers();if(saving||pending.size){notice('미저장 선택이 남아 있습니다. 저장 상태를 확인해주세요.',true);return;}var count=25-Object.keys(state.attempt.answers).length;if(!window.confirm((count?'미응답 '+count+'문항이 있습니다. ':'')+'제출 후에는 수정할 수 없습니다. 제출할까요?'))return;}
+    submitting=true;$('class-submit').disabled=true;
+    try{var reply=success(await rpc('submitKcrClassExam',{attemptId:state.attempt.id,expectedRevision:state.attempt.revision}));state.attempt=reply.attempt;pending.clear();saveDraft();renderCandidate();notice(automatic?'시험 시간이 종료되었습니다. 서버에 저장된 선택으로 제출 처리됩니다.':'시험을 제출했습니다. 결과는 운영팀에서 안내드립니다.');}
+    catch(e){notice(e.message,true);if(automatic){clearInterval(timer);$('class-question').disabled=true;$('class-save-state').textContent='시험 시간이 종료되었습니다. 연결 복구 후 새로고침하면 제출 상태를 확인할 수 있습니다.';}}
+    finally{submitting=false;$('class-submit').disabled=false;}
+  }
+  function showBank(questions){
+    $('class-bank-state').textContent=(questions||[]).length+'문항 · 실격 관련 '+(questions||[]).filter(q=>q.category==='실격').length+'문항';var list=$('class-bank-review');list.replaceChildren();
+    (questions||[]).forEach(function(q,index){var item=node('li',undefined,'class-bank-question');item.append(node('strong',q.prompt));q.choices.forEach(function(text,i){item.append(node('p',(q.correct===i?'[정답] ':'')+(i+1)+'. '+text));});item.append(node('p','근거: '+q.source),node('p',q.explanation),button((index+1)+'번 문항 수정',function(){editBankQuestion(index);}));list.appendChild(item);});
+  }
+  function editBankQuestion(index){
+    if(!management)return;var questions=bank?.questions||management.config.questions,q=questions[index];if(!q)return;
+    var dialog=node('dialog',undefined,'kcl-mfa-dialog'),form=document.createElement('form');dialog.setAttribute('aria-label',(index+1)+'번 문항 수정');dialog.append(node('h2',(index+1)+'번 문항 수정'),node('p','저장 후 이후 시작하는 시험에 적용됩니다. 이미 시작한 시험은 바꾸지 않습니다.'));
+    function field(title,name,value,multi,max){var label=node('label',title),input=document.createElement(multi?'textarea':'input');input.name=name;input.value=value||'';input.maxLength=max||700;input.required=name!=='explanation';label.appendChild(input);form.appendChild(label);return input;}
+    field('문제','prompt',q.prompt,true,1500);q.choices.forEach(function(text,i){field('선택지 '+(i+1),'choice'+i,text,false,700);});
+    var correctLabel=node('label','정답'),correct=document.createElement('select');correct.name='correct';q.choices.forEach(function(_,i){correct.add(new Option((i+1)+'번',String(i)));});correct.value=String(q.correct);correctLabel.appendChild(correct);form.appendChild(correctLabel);
+    field('분류','category',q.category,false,60);field('규정 근거','source',q.source,false,200);field('운영진용 해설','explanation',q.explanation,true,1500);
+    var actions=node('div',undefined,'mc-actions'),save=node('button','수정 반영'),cancel=button('취소',close);save.type='submit';actions.append(save,cancel);form.appendChild(actions);dialog.appendChild(form);
+    function close(){dialog.close();dialog.remove();}
+    form.onsubmit=function(event){event.preventDefault();var choices=Array.from({length:4},(_,i)=>form.elements['choice'+i].value.trim());if(new Set(choices).size!==4){notice('선택지 4개는 서로 달라야 합니다.',true);return;}if(!bank)bank={format:'KCR_CLASS_QUESTION_BANK',version:1,source:management.config.source,questions:JSON.parse(JSON.stringify(management.config.questions))};bank.questions[index]=Object.assign({},q,{prompt:form.elements.prompt.value.trim(),choices,correct:Number(correct.value),category:form.elements.category.value.trim(),source:form.elements.source.value.trim(),explanation:form.elements.explanation.value.trim()});configDirty=true;$('class-reviewed').checked=false;showBank(bank.questions);close();notice('문항 수정 초안을 반영했습니다. 검토 확인 후 시험 설정을 저장해주세요.');};
+    dialog.addEventListener('cancel',function(event){event.preventDefault();close();});document.body.appendChild(dialog);dialog.showModal();form.elements.prompt.focus();
+  }
+  async function loadManagement(){
+    var requested=cohort(),result=success(await rpc('getKcrClassManagement',{cohort:requested}));if(requested!==cohort())return;management=result;var cfg=management.config;
+    if(!configDirty){$('class-config-title').value=cfg.title;$('class-open').checked=cfg.open;}
+    if(!noticeDirty){$('class-ot-schedule').value=cfg.otSchedule;$('class-prelim-schedule').value=cfg.prelimSchedule;$('class-additional-notice').value=cfg.additionalNotice;$('class-pass-template').value=cfg.passTemplate;$('class-fail-template').value=cfg.failTemplate;}
+    if(!bank)showBank(cfg.questions);renderRoster();renderResults();renderMessageTargets();
+    var history=$('class-message-history');history.replaceChildren();management.messageHistory.forEach(function(item){var c=management.roster.find(c=>c.id===item.candidateId),row=node('p',(c?.name||'응시자')+' · '+item.state+' · '+new Date(item.finishedAt||item.createdAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}),'class-message-history-item');history.appendChild(row);});if(!management.messageHistory.length)history.appendChild(node('p','아직 발송 요청이 없습니다.','mc-muted'));
+  }
+  function resetCandidate(){$('class-candidate-form').reset();$('class-candidate-id').value='';$('class-candidate-revision').value='0';$('class-new-enabled').checked=true;}
+  function renderRoster(){
+    var list=$('class-roster');list.replaceChildren();
+    management.roster.forEach(function(c){var row=node('div',undefined,'class-person'),copy=node('div');copy.append(node('strong',c.name),node('p',c.phone+' · '+(c.affiliation||'소속 미입력')),node('p',(c.attempt?c.attempt.status==='SUBMITTED'?'제출 완료':'응시 중':'응시 전')+(c.enabled?'':' · 신규 응시 중지')));row.append(copy,button('수정',function(){$('class-candidate-id').value=c.id;$('class-candidate-revision').value=c.revision;$('class-new-name').value=c.name;$('class-new-phone').value=c.phone;$('class-new-affiliation').value=c.affiliation;$('class-new-enabled').checked=c.enabled;$('class-new-name').focus();}));list.appendChild(row);});
+    if(!management.roster.length)list.appendChild(node('p','등록한 응시자가 없습니다.','mc-muted'));
+  }
+  function renderResults(){
+    var select=$('class-result-candidate'),old=select.value;select.replaceChildren(new Option('응시자를 선택해주세요',''));
+    management.roster.forEach(function(c){select.add(new Option(c.name+' · '+(c.attempt?.status==='SUBMITTED'?'제출 완료':c.attempt?'응시 중':'응시 전'),c.id));});if(management.roster.some(c=>c.id===old))select.value=old;showResult();
+  }
+  function showResult(){
+    var c=management?.roster.find(c=>c.id===$('class-result-candidate').value);$('class-result-detail').hidden=!c;if(!c)return;
+    var result=c.attempt?.result;$('class-theory-result').textContent=result?'이론시험 '+result.score+' / 100점 · '+result.correct+' / 25문항 정답 · '+(result.passed?'70점 기준 충족':'70점 기준 미달')+(result.timedOut?' · 시간 종료':''):'아직 제출된 이론시험이 없습니다.';
+    var a=c.assessment;$('class-calibration').value=a?.calibration||'PENDING';$('class-calibration-sd').value=a?.standardDeviation??'';$('class-calibration-note').value=a?.calibrationNote||'';$('class-final-decision').value=a?.decision||'PENDING';$('class-decision-reason').value=a?.reason||'';
+  }
+  function renderMessageTargets(){
+    var list=$('class-message-targets');list.replaceChildren();management.roster.forEach(function(c){var row=node('div',undefined,'class-person'),label=node('label'),input=document.createElement('input');input.type='checkbox';input.value=c.id;input.className='class-message-target';input.disabled=!['PASS','FAIL'].includes(c.assessment?.decision);var text=node('span',c.name+' · '+(c.assessment?.decision==='PASS'?'합격':c.assessment?.decision==='FAIL'?'불합격':'확정 전'));text.appendChild(node('small',c.phone));label.append(input,text);row.appendChild(label);list.appendChild(row);});$('class-message-preview').disabled=!management.smsReady;
+  }
+  async function saveConfig(noticeOnly){
+    if(!management||management.config.cohort!==cohort())throw new Error('선택한 분기 설정을 먼저 불러와주세요.');var cfg=management.config,input={expectedRevision:cfg.revision,open:noticeOnly?cfg.open:$('class-open').checked,title:noticeOnly?cfg.title:$('class-config-title').value};
+    for(var [field,id]of [['otSchedule','class-ot-schedule'],['prelimSchedule','class-prelim-schedule'],['additionalNotice','class-additional-notice'],['passTemplate','class-pass-template'],['failTemplate','class-fail-template']])input[field]=noticeOnly?$(id).value:cfg[field];
+    if(!noticeOnly&&bank)input.bank=bank;
+    if(input.open&&(!management.config.open||input.bank)&&!$('class-reviewed').checked)throw new Error('문항·정답·실격 기준을 검토한 뒤 확인에 체크해주세요.');
+    input.reviewConfirmed=$('class-reviewed').checked;var response=success(await rpc('saveKcrClassConfiguration',input));if(noticeOnly)noticeDirty=false;else{bank=null;configDirty=false;$('class-bank-file').value='';$('class-reviewed').checked=false;}await loadManagement();notice(response.message||'저장했습니다.');
+  }
+  async function previewMessages(){
+    try{
+      var ids=Array.from(document.querySelectorAll('.class-message-target:checked')).map(el=>el.value);preview=success(await rpc('previewKcrClassMessages',{candidateIds:ids}));var list=$('class-message-previews');list.replaceChildren();
+      preview.recipients.forEach(function(recipient){var card=node('article',undefined,'class-message-card');card.append(node('h3',recipient.name+' · '+recipient.phone),node('pre',recipient.text));list.appendChild(card);});$('class-message-confirmed').checked=false;$('class-message-preview-area').hidden=false;$('class-message-progress').textContent=preview.recipients.length+'명 · 5분 이내 확인 후 발송해주세요.';
+    }catch(e){notice(e.message,true);}
+  }
+  async function sendMessages(){
+    if(sending||!preview)return;if(!$('class-message-confirmed').checked){notice('발송 대상·문구·비용 발생 확인에 체크해주세요.',true);return;}
+    if(!window.confirm(preview.recipients.length+'명에게 결과 안내 문자를 발송할까요? 발송 비용이 발생하며 전송한 문자는 취소할 수 없습니다.'))return;
+    sending=true;stopSending=false;$('class-message-send').disabled=true;$('class-message-stop').hidden=false;$('class-message-stop').disabled=false;document.querySelectorAll('.class-context input,.class-context select,.class-context button').forEach(el=>el.disabled=true);
+    var accepted=0;
+    try{for(var recipient of preview.recipients){if(stopSending)break;$('class-message-progress').textContent=recipient.name+' · 발송 요청 중…';var result=await rpc('sendKcrClassMessage',{previewId:preview.previewId,candidateId:recipient.candidateId,confirmed:true});if(!result.success)throw new Error(result.message);accepted++;}$('class-message-progress').textContent=accepted+'명 발송 요청 접수'+(stopSending?' · 이후 발송을 중지했습니다.':' · 실제 수신 여부는 발송 내역을 확인해주세요.');}
+    catch(e){$('class-message-progress').textContent=accepted+'명 접수 후 중단했습니다. '+e.message+' 자동 재발송하지 않습니다.';}
+    finally{sending=false;preview=null;$('class-message-send').disabled=false;$('class-message-stop').hidden=true;document.querySelectorAll('.class-context input,.class-context select,.class-context button').forEach(el=>el.disabled=false);await loadManagement();}
+  }
+  $('class-refresh').onclick=refresh;
+  ['class-year','class-quarter'].forEach(function(id){$(id).onchange=function(){if(state?.attempt?.status==='RUNNING'||pending.size||((configDirty||noticeDirty||bank)&&!window.confirm('저장하지 않은 운영 설정이 있습니다. 이동할까요?'))){notice('응시 중에는 분기를 바꾸지 않습니다. 제출 후 이동하거나 미저장 설정을 확인해주세요.',true);var parts=state.cohort.split('-Q');$('class-year').value=parts[0];$('class-quarter').value=parts[1];return;}bank=null;preview=null;management=null;configDirty=noticeDirty=false;resetCandidate();refresh();};});
+  document.querySelectorAll('[data-class-tab]').forEach(function(b){b.onclick=function(){switchTab(b.dataset.classTab);};});
+  $('class-login-form').onsubmit=async function(event){event.preventDefault();busy(this,true);try{var result=success(await rpc('requestKcrClassOtp',{name:this.elements.name.value,phone:this.elements.phone.value}));loginChallenge=result.challengeToken;this.hidden=true;$('class-verify-form').hidden=false;$('class-login-code').focus();notice(result.message);}catch(e){notice(e.message,true);}finally{busy(this,false);}};
+  $('class-verify-form').onsubmit=async function(event){event.preventDefault();busy(this,true);try{success(await rpc('verifyKcrClassOtp',{challengeToken:loginChallenge,code:this.elements.code.value}));this.reset();await refresh();}catch(e){notice(e.message,true);}finally{busy(this,false);}};
+  $('class-login-back').onclick=function(){$('class-login-form').hidden=false;$('class-verify-form').hidden=true;};
+  async function logoutCandidate(){try{success(await rpc('logoutKcrClass'));pending.clear();loginChallenge='';$('class-login-form').reset();$('class-login-form').hidden=false;$('class-verify-form').reset();$('class-verify-form').hidden=true;await refresh();}catch(e){notice(e.message,true);}}
+  $('class-logout').onclick=logoutCandidate;$('class-submitted-logout').onclick=logoutCandidate;
+  $('class-start').onclick=startExam;$('class-previous').onclick=function(){showQuestion(questionIndex-1);};$('class-next').onclick=function(){showQuestion(questionIndex+1);};$('class-submit').onclick=function(){submitExam(false);};$('class-retry-save').onclick=function(){savePaused=false;flushAnswers();};
+  $('class-question-map-open').onclick=showQuestionMap;
+  $('class-bank-file').onchange=async function(){try{var file=this.files[0];if(!file)return;if(file.size>2*1024*1024)throw new Error('문항 파일이 너무 큽니다.');var parsed=JSON.parse(await file.text());if(parsed.format!=='KCR_CLASS_QUESTION_BANK'||parsed.questions?.length!==25)throw new Error('관리자 전용 25문항 파일을 선택해주세요.');bank=parsed;showBank(bank.questions);$('class-reviewed').checked=false;notice('문항 파일을 읽었습니다. 근거와 정답을 검토한 뒤 저장해주세요.');}catch(e){bank=null;this.value='';notice(e.message,true);}};
+  $('class-config-form').onsubmit=async function(event){event.preventDefault();busy(this,true);try{await saveConfig(false);}catch(e){notice(e.message,true);}finally{busy(this,false);}};
+  $('class-config-form').addEventListener('input',function(){configDirty=true;});$('class-notice-form').addEventListener('input',function(){noticeDirty=true;});
+  $('class-notice-form').onsubmit=async function(event){event.preventDefault();busy(this,true);try{await saveConfig(true);}catch(e){notice(e.message,true);}finally{busy(this,false);}};
+  $('class-candidate-form').onsubmit=async function(event){event.preventDefault();busy(this,true);try{success(await rpc('saveKcrClassCandidate',{id:$('class-candidate-id').value||undefined,expectedRevision:Number($('class-candidate-revision').value||0),name:$('class-new-name').value,phone:$('class-new-phone').value,affiliation:$('class-new-affiliation').value,enabled:$('class-new-enabled').checked}));resetCandidate();await loadManagement();notice('응시자를 저장했습니다.');}catch(e){notice(e.message,true);}finally{busy(this,false);}};
+  $('class-candidate-cancel').onclick=resetCandidate;
+  $('class-roster-import').onclick=async function(){var button=this;button.disabled=true;try{var rows=$('class-roster-paste').value.split(/\r?\n/).filter(line=>line.trim()).map(line=>line.split(/\t|,/).map(v=>v.trim()));if(!rows.length||rows.length>100||rows.some(row=>row.length<2))throw new Error('한 번에 1~100명의 성함·전화번호·소속을 입력해주세요.');if(!window.confirm(rows.length+'명의 명단을 검토했습니다. 이 분기에 등록할까요?'))return;var added=0,skipped=0;for(var row of rows){if(management.roster.some(c=>c.phone===row[1].replace(/\D/g,''))){skipped++;continue;}var result=success(await rpc('saveKcrClassCandidate',{expectedRevision:0,name:row[0],phone:row[1],affiliation:row.slice(2).join(', '),enabled:true}));management.roster.push(result.candidate);added++;}await loadManagement();notice(added+'명 등록 · 중복 '+skipped+'명 건너뜀.');}catch(e){notice(e.message,true);await loadManagement();}finally{button.disabled=false;}};
+  $('class-result-candidate').onchange=showResult;
+  $('class-assessment-form').onsubmit=async function(event){event.preventDefault();var c=management.roster.find(c=>c.id===$('class-result-candidate').value);if(!c)return;busy(this,true);try{success(await rpc('saveKcrClassAssessment',{candidateId:c.id,expectedRevision:c.assessment?.revision||0,calibration:$('class-calibration').value,standardDeviation:$('class-calibration-sd').value,calibrationNote:$('class-calibration-note').value,decision:$('class-final-decision').value,reason:$('class-decision-reason').value}));await loadManagement();notice('최종 판정을 저장했습니다. 문자는 발송하지 않았습니다.');}catch(e){notice(e.message,true);}finally{busy(this,false);}};
+  $('class-message-select-all').onclick=function(){document.querySelectorAll('.class-message-target:not(:disabled)').forEach(el=>el.checked=true);};$('class-message-clear').onclick=function(){document.querySelectorAll('.class-message-target').forEach(el=>el.checked=false);};$('class-message-preview').onclick=previewMessages;$('class-message-send').onclick=sendMessages;$('class-message-stop').onclick=function(){stopSending=true;this.disabled=true;$('class-message-progress').textContent='현재 발송 요청 후 중지합니다. 이미 전송한 문자는 취소되지 않습니다.';};
+  window.addEventListener('beforeunload',function(event){if(sending||pending.size||saving){event.preventDefault();event.returnValue='';}});
+  window.addEventListener('storage',function(event){if(['kclAdminActor','kclAssessmentSession'].includes(event.key)){clearManagement();$('class-tabs').hidden=true;switchTab('candidate');notice('운영 계정이 변경되었습니다. 운영 화면은 새로고침하여 권한을 다시 확인해주세요.');}});
+  refresh();
+})();

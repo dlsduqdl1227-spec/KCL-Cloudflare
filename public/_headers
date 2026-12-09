@@ -34,6 +34,18 @@
 /security/*
   Cache-Control: no-store
 
+/kcr-class/*
+  Cache-Control: no-store
+
+/assets/kcr-class.js
+  Cache-Control: no-store
+
+/assets/kcr-class.css
+  Cache-Control: no-store
+
+/assets/monthly-operations.css
+  Cache-Control: no-store
+
 /assets/account-security.js
   Cache-Control: no-store
 

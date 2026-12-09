@@ -2024,7 +2024,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/shared-sensory-tags.js?v=228"></script>
 <script src="/assets/vendor/qrcode.min.js?v=stage112"></script>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
-<script src="/assets/account-security.js?v=318"></script>
+<script src="/assets/account-security.js?v=321"></script>
 <script src="/assets/all-competition-backup.js?v=319"></script>
 <script src="/assets/final-evaluation-workflow.js?v=303"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
@@ -2138,7 +2138,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <button class="btn-outline" id="btn-calibration" style="display:none" onclick="goCalibrationResults()">심사 켈리브레이션</button>
   <button class="btn-outline" id="btn-ikrc-seed-vote" style="display:none" onclick="openIkrcSeedToCup_(_selComp)">Seed to Cup 운영 / 결과</button>
   <button class="btn-danger" onclick="doLogout()">로그아웃</button>
-  <a class="kcl-security-link" href="/security/">계정 보안 · 인증 앱 관리</a>
+  <a class="kcl-security-link" href="/security/">계정 보안 · 문자 인증</a>
+  <a class="kcl-security-link" href="/kcr-class/">KCR 심사위원 클래스</a>
 </div>
 
 <!-- 3: 관리자 -->
@@ -2146,7 +2147,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <div class="admin-console-inner">
     <h2>대회 운영</h2>
     <p style="text-align:center;color:var(--text-3);margin-bottom:18px;font-size:14px" id="admin-sub"></p>
-    <a class="kcl-security-link" href="/security/">계정 보안 · 인증 앱 관리</a>
+    <a class="kcl-security-link" href="/security/">계정 보안 · 문자 인증</a>
+    <a class="kcl-security-link" href="/kcr-class/">KCR 심사위원 클래스 · 시험·합격 안내</a>
     <section id="all-backup" class="all-backup-card" aria-labelledby="all-backup-title">
       <h3 id="all-backup-title">전체 대회 운영자료 백업</h3>
       <p>7개 대회의 모든 라운드·선수·심사위원·점수·코멘트·운영 설정을 ZIP 하나로 내려받습니다. 기존 기록을 수정하거나 삭제하지 않습니다.</p>
@@ -2214,7 +2216,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <div class="admin-console-inner">
     <h2>대회 팀장</h2>
     <p style="text-align:center;color:var(--text-3);margin-bottom:24px;font-size:14px" id="team-sub"></p>
-    <a class="kcl-security-link" href="/security/">계정 보안 · 인증 앱 관리</a>
+    <a class="kcl-security-link" href="/security/">계정 보안 · 문자 인증</a>
+    <a class="kcl-security-link" href="/kcr-class/">KCR 심사위원 클래스 · 시험·합격 안내</a>
     <div class="review-edit-help">담당 대회의 평가 구분과 진행 단계를 선택해 오픈·마감할 수 있습니다. 디브리핑 공개와 순위·검수도 여기서 관리합니다.</div>
     <div class="admin-section">담당 대회 운영 / 순위 / 검수</div>
     <div id="team-comp-list"></div>

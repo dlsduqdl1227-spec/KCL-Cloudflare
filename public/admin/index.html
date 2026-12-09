@@ -64,7 +64,8 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 
     <div id="adminMain" class="hidden">
       <div class="msg ok" id="welcome"></div>
-      <a class="kcl-security-link" href="/security/">계정 보안 · 인증 앱 관리</a>
+      <a class="kcl-security-link" href="/security/">계정 보안 · 문자 인증</a>
+      <a class="kcl-security-link" href="/kcr-class/">KCR 심사위원 클래스 · 시험·합격 안내</a>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <button type="button" onclick="logoutAdmin()" style="background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.18)">로그아웃</button>
       </div>
@@ -86,7 +87,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
   </section>
 </main>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
-<script src="/assets/account-security.js?v=318"></script>
+<script src="/assets/account-security.js?v=321"></script>
 <script>
 function msg(text, type){var el=document.getElementById('msg');el.textContent=text||'';el.className='msg'+(type==='err'?' err':(type==='ok'?' ok':''));}
 function saveActor(actor){try{localStorage.setItem('kclAdminActor', JSON.stringify(actor));if(actor.judgeToken)localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:actor.judgeToken}));}catch(e){}}
