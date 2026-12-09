@@ -54,6 +54,7 @@ test('diagnoses inactive production credentials without sending a text or exposi
     assert.equal(send.success,false);assert.equal(send.challengeToken,undefined);
     const diagnostics=await api.ok('getSmsDiagnostics',api.actor);
     assert.deepEqual(diagnostics.checks,{sender:'KEY_INACTIVE',balance:'KEY_INACTIVE'});
+    assert.deepEqual(diagnostics.responses.sender,{httpStatus:400,providerCode:'InactiveApiKey'});
     assert.equal(diagnostics.last.reason,'KEY_INACTIVE');assert.equal(diagnostics.last.httpStatus,400);
     assert.equal(api.checks.length,2);assert.equal(api.messages.length,1);
     const stored=api.db.prepare('SELECT message,response_json FROM sms_logs').get();

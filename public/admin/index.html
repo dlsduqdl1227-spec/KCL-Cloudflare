@@ -3,55 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>KCL 관리자</title>
+<title>운영센터 · 코리아커피리그</title>
 <meta name="description" content="KCL 관리자 인증 및 대회 운영·등록·데이터 관리 메뉴입니다.">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#101012">
-<style>
-@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
-:root{--bg:#050505;--panel:rgba(16,16,18,.88);--line:rgba(255,255,255,.14);--text:#fff;--muted:rgba(255,255,255,.62);--ok:#6ee7b7;--danger:#ff6b6b;--accent:#c98a52}
-*{box-sizing:border-box;font-family:'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', sans-serif}html,body{margin:0;min-height:100%;background:#050505;color:#fff}body{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 18% 14%,rgba(201,138,82,.24),transparent 32%),radial-gradient(circle at 78% 86%,rgba(158,184,255,.14),transparent 30%),#050505}.wrap{width:min(860px,100%)}.panel{border:1px solid var(--line);border-radius:28px;background:var(--panel);box-shadow:0 30px 90px rgba(0,0,0,.45);padding:30px}.top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}.badge{display:inline-flex;gap:8px;align-items:center;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:8px 11px;color:var(--muted);font-size:12px;font-weight:900}.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 18px var(--ok)}h1{margin:12px 0 8px;font-size:clamp(32px,6vw,56px);letter-spacing:-.07em;line-height:.98}.sub{margin:0;color:rgba(255,255,255,.72);line-height:1.65}.home{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:10px 13px;font-size:13px;font-weight:900;background:rgba(255,255,255,.05)}.login{display:grid;grid-template-columns:1fr 1fr 150px auto;gap:10px;margin-top:20px}input{width:100%;border:1px solid rgba(255,255,255,.16);background:#050505;color:#fff;border-radius:15px;padding:15px;outline:none}button,.linkbtn{border:0;border-radius:15px;background:#fff;color:#000;padding:15px 18px;font-weight:950;cursor:pointer;text-decoration:none;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px}.msg{min-height:24px;margin-top:12px;color:#ddd;white-space:pre-line;line-height:1.5}.msg.err{color:var(--danger)}.msg.ok{color:var(--ok)}.hidden{display:none}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:18px}.admin-card-grid-clean .admin-card strong{letter-spacing:-.04em}.admin-card{border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.055);border-radius:20px;padding:18px;text-decoration:none;color:#fff;min-height:134px;display:flex;flex-direction:column;justify-content:space-between;transition:.18s ease}.admin-card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.085)}.admin-card strong{font-size:20px;letter-spacing:-.04em}.admin-card span{font-size:13px;line-height:1.5;color:rgba(255,255,255,.62)}.admin-card.primary{background:linear-gradient(135deg,rgba(201,138,82,.26),rgba(255,255,255,.06));border-color:rgba(201,138,82,.35)}.smsbox{margin-top:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);border-radius:20px;padding:16px}.smsbox h3{margin:0 0 8px;font-size:16px}.smsrow{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:10px}.statusline{font-size:13px;color:rgba(255,255,255,.65);line-height:1.55;white-space:pre-line}.foot{margin-top:20px;color:rgba(255,255,255,.4);font-size:12px;line-height:1.6}@media(max-width:900px){.login{grid-template-columns:1fr 1fr}.login button{grid-column:1/-1}}@media(max-width:760px){body{display:block;padding:18px;padding-top:46px}.panel{padding:22px;border-radius:24px}.top{display:block}.home{display:inline-flex;margin-top:16px}.login{grid-template-columns:1fr}.login button{grid-column:auto}.cards{grid-template-columns:1fr}.smsrow{grid-template-columns:1fr}.admin-card{min-height:116px}}
-
-/* Stage9 final layout guard */
-html,body{width:100%;overflow-x:hidden}.wrap,.panel{max-width:100%}.top{flex-wrap:wrap}.home{white-space:nowrap}.login,.cards,.smsrow{min-width:0}button,.linkbtn,input{min-width:0}.admin-card{min-width:0}.admin-card strong,.admin-card span,.statusline,.msg{overflow-wrap:anywhere}.cards{align-items:stretch}@media(max-width:980px){.cards{grid-template-columns:1fr 1fr}}@media(max-width:760px){.cards{grid-template-columns:1fr}.panel{max-width:100%;overflow:hidden}button,.linkbtn{width:100%;white-space:normal}}
-
-
-
-/* STAGE10 mobile safe-area / no-overlap guard */
-@media (max-width:640px){
-  html,body{overflow-x:hidden!important;width:100%!important;}
-  .global-nav-buttons{top:max(8px,calc(var(--safe-top) + 6px))!important;left:max(8px,var(--safe-left))!important;right:max(8px,var(--safe-right))!important;max-width:calc(100vw - 16px)!important;flex-wrap:wrap!important;gap:6px!important;z-index:1500!important;}
-  .global-nav-btn{min-height:32px!important;padding:0 11px!important;font-size:12px!important;max-width:45vw!important;}
-  .panel{padding-top:max(68px,calc(var(--safe-top) + 62px))!important;padding-left:max(14px,var(--safe-left))!important;padding-right:max(14px,var(--safe-right))!important;overflow-x:hidden!important;}
-  h1,h2,h3,.title,.subtitle,.result-title,.result-sub,.hero-title{word-break:keep-all!important;overflow-wrap:anywhere!important;}
-  .btn,.btn-outline,.btn-danger,button{white-space:normal!important;}
-}
-@media print{.global-nav-buttons{display:none!important}}
-
-
-/* STAGE44 scroll lock override */
-html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavior-y:auto!important;-webkit-overflow-scrolling:touch!important;}
-@media(max-width:900px){html,body{height:auto!important;min-height:100%!important;overflow-y:auto!important}}
-</style>
+<meta name="theme-color" content="#282b30">
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
 <script defer src="/assets/kcl-ui.js?v=276"></script>
-<link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
-<link rel="stylesheet" href="/assets/admin-appearance.css?v=278">
-<link rel="stylesheet" href="/assets/kcl-appearance.css?v=278">
-<link rel="stylesheet" href="/assets/kcl-refinement.css?v=280">
+<link rel="stylesheet" href="/assets/kcl-shell.css?v=322">
 </head>
-<body class="admin-home-workspace">
-<main class="wrap">
-  <section class="panel">
-    <div class="top">
-      <div>
-        <div class="badge"><i class="dot"></i>KCL 운영센터</div>
-        <h1>무엇을 관리할까요?</h1>
-        <p class="sub">명단 등록부터 대회 운영, 선수에게 공개할 결과 확인까지.</p>
-      </div>
-      <a class="home" href="/">전체 홈</a>
-    </div>
-
+<body class="admin-home-workspace kcl-shell-page kcl-admin-page">
+<header class="kcl-site-header"><div class="kcl-site-inner">
+  <a class="kcl-site-brand" href="/"><span class="kcl-site-mark" aria-hidden="true">KCL</span>코리아커피리그</a>
+  <nav class="kcl-site-menu" aria-label="주 메뉴"><a href="/">홈</a></nav>
+</div></header>
+<main class="kcl-admin-layout">
+  <h1>운영센터</h1>
+  <p class="kcl-lede">명단, 대회 설정, 공개 결과를 관리합니다.</p>
+  <section class="kcl-admin-panel" aria-label="관리자 도구">
     <div id="loginBox">
       <form class="login" onsubmit="event.preventDefault();login()">
         <div class="kcl-login-field"><label class="kcl-field-label" for="loginName">관리자 아이디</label><input id="loginName" placeholder="관리자 아이디" autocomplete="username"></div>
@@ -63,18 +31,21 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
     </div>
 
     <div id="adminMain" class="hidden">
-      <div class="msg ok" id="welcome"></div>
-      <a class="kcl-security-link" href="/security/">계정 보안 · 문자 인증</a>
-      <a class="kcl-security-link" href="/kcr-class/">KCR 심사위원 클래스 · 시험·합격 안내</a>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-        <button type="button" onclick="logoutAdmin()" style="background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.18)">로그아웃</button>
+      <div class="kcl-account-row">
+        <div class="msg ok" id="welcome"></div>
+        <button class="secondary" type="button" onclick="logoutAdmin()">로그아웃</button>
       </div>
-      <div class="cards admin-card-grid-clean">
-        <a class="admin-card primary" href="/registry/"><small>01 · 등록과 데이터</small><strong>등록·데이터 관리 <b aria-hidden="true">→</b></strong><span>선수·심사위원·관리자 등록부터<br>데이터 초기화까지 관리하세요.</span></a>
-        <a class="admin-card" href="/assessment/?admin=1"><small>02 · 경기 진행과 결과</small><strong>대회 운영 <b aria-hidden="true">→</b></strong><span>대회 오픈, 스테이션, 평가 확인과 <br>실시간 순위를 관리하세요.</span></a>
-        <a class="admin-card" href="/debriefing/?from=admin&amp;preview=1"><small>03 · 선수 공개 화면</small><strong>디브리핑 확인 <b aria-hidden="true">→</b></strong><span>선수가 보게 될 점수와 코멘트를 <br>공개 전에 미리 확인하세요.</span></a>
-      </div>
-      <details class="smsbox admin-system-details">
+      <nav class="kcl-admin-cards" aria-label="주요 관리 메뉴">
+        <a class="admin-card kcl-admin-card" href="/registry/"><span class="kcl-admin-card-copy"><strong>등록·데이터 관리</strong><span class="kcl-card-note">선수·심사위원 명단과 권한</span></span><span class="kcl-card-arrow" aria-hidden="true">→</span></a>
+        <a class="admin-card kcl-admin-card" href="/assessment/?admin=1"><span class="kcl-admin-card-copy"><strong>대회 운영</strong><span class="kcl-card-note">대회 오픈, 평가 확인, 순위</span></span><span class="kcl-card-arrow" aria-hidden="true">→</span></a>
+        <a class="admin-card kcl-admin-card" href="/debriefing/?from=admin&amp;preview=1"><span class="kcl-admin-card-copy"><strong>디브리핑 확인</strong><span class="kcl-card-note">선수에게 공개할 결과 미리보기</span></span><span class="kcl-card-arrow" aria-hidden="true">→</span></a>
+      </nav>
+      <nav class="kcl-admin-tools" aria-label="추가 관리 메뉴">
+        <a class="kcl-inline-link" href="/security/">계정 보안</a>
+        <a class="kcl-inline-link" href="/kcr-class/">KCR 심사위원 클래스</a>
+        <a class="kcl-inline-link" href="/assessment/?admin=1#all-backup">전체 대회 백업</a>
+      </nav>
+      <details class="kcl-admin-details">
         <summary>연결 상태·문자 발송 점검</summary>
         <div class="statusline" id="systemStatus" role="status">로그인 후 시스템 상태를 확인합니다.</div>
         <div id="smsAdminControls" hidden>
@@ -87,7 +58,6 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
           <div class="statusline" id="smsTestStatus" role="status"></div>
         </div>
       </details>
-      <div class="foot">등록·데이터 관리, 대회 운영, 디브리핑 확인을 이 운영센터에서 이용할 수 있습니다.</div>
     </div>
   </section>
 </main>
@@ -111,7 +81,19 @@ function readActor(){
 }
 function showAdmin(actor){document.getElementById('loginBox').classList.add('hidden');document.getElementById('adminMain').classList.remove('hidden');var kind=String((actor&&(actor.accountType||actor.type))||'').toUpperCase();var rows=Array.isArray(actor&&actor.operatorRows)?actor.operatorRows:[];var hasAll=kind==='ADMIN'||/관리자|admin|총괄/i.test((actor&&actor.role)||'')||rows.some(function(r){return String(r.accountType||'').toUpperCase()==='ADMIN'||/관리자|admin|총괄/i.test(r.role||'');});var access=hasAll?' · 전체 관리자':(actor&&actor.access?' · 담당대회 '+actor.access:'');document.getElementById('welcome').textContent=(actor.name||actor.judgeName||'관리자')+'님, 관리자 페이지에 접속했습니다'+access+'.';loadSystemStatus(actor);}
 function loadSystemStatus(actor){var el=document.getElementById('systemStatus'),controls=document.getElementById('smsAdminControls');controls.hidden=true;el.textContent='상태 확인 중…';KCLAccount.rpc('getSystemStatus',[actor]).then(function(res){if(!res?.success){el.textContent=res?.message||'상태 확인 실패';return;}controls.hidden=!res.canCheckSms;el.textContent='문자: '+(res.smsProvider==='solapi'?'SOLAPI':'미연결')+(res.smsReady?' · 연결 설정 저장됨':' · 설정 확인 필요')+(res.smsFromMasked?' · 발신번호 '+res.smsFromMasked:'');}).catch(function(){el.textContent='상태를 확인하지 못했습니다. 잠시 후 다시 열어주세요.';});}
-async function checkSmsConnection(){var button=document.getElementById('smsConnectionCheck'),status=document.getElementById('smsConnectionStatus');button.disabled=true;status.textContent='문자를 보내지 않고 연결을 확인합니다…';try{var res=await KCLAccount.rpc('getSmsDiagnostics',[readActor()]);if(!res?.success){status.textContent=res?.message||'연결 확인 실패';return;}var rows=['발신번호: '+res.senderMessage,'잔액: '+res.balanceMessage];if(res.last){var date=new Date(res.last.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});rows.push('최근 요청 ('+date+'): '+res.last.message+(res.last.httpStatus&&!res.last.accepted?' (HTTP '+res.last.httpStatus+')':''));}status.textContent=rows.join('\n');}catch{status.textContent='연결 상태를 확인하지 못했습니다. 잠시 후 다시 시도해주세요.';}finally{button.disabled=false;}}
+async function checkSmsConnection(){
+  var button=document.getElementById('smsConnectionCheck'),status=document.getElementById('smsConnectionStatus');
+  button.disabled=true;status.textContent='문자를 보내지 않고 연결을 확인합니다…';
+  function detail(response){return response?.httpStatus>=300?' (HTTP '+response.httpStatus+(response.providerCode?' · '+response.providerCode:'')+')':'';}
+  try{
+    var res=await KCLAccount.rpc('getSmsDiagnostics',[readActor()]);
+    if(!res?.success){status.textContent=res?.message||'연결 확인 실패';return;}
+    var rows=['발신번호: '+res.senderMessage+detail(res.responses?.sender),'잔액: '+res.balanceMessage+detail(res.responses?.balance)];
+    if(res.last){var date=new Date(res.last.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});rows.push('최근 요청 ('+date+'): '+res.last.message+(res.last.httpStatus&&!res.last.accepted?' (HTTP '+res.last.httpStatus+')':''));}
+    status.textContent=rows.join('\n');
+  }catch{status.textContent='연결 상태를 확인하지 못했습니다. 잠시 후 다시 시도해주세요.';}
+  finally{button.disabled=false;}
+}
 function refreshActorAndShow(actor){if(!actor){return;} google.script.run.withSuccessHandler(function(res){if(res&&res.success&&res.actor){saveActor(res.actor);showAdmin(res.actor);}else{clearSavedActor();document.getElementById('loginBox').classList.remove('hidden');document.getElementById('adminMain').classList.add('hidden');msg((res&&res.message)||'권한 확인이 필요합니다. 다시 로그인해주세요.','err');}}).withFailureHandler(function(e){clearSavedActor();document.getElementById('loginBox').classList.remove('hidden');document.getElementById('adminMain').classList.add('hidden');msg((e&&e.message)||'권한 새로고침 실패. 다시 로그인해주세요.','err');}).refreshAdminActor(actor);}
 async function sendTestSms(){var actor=readActor(),phone=document.getElementById('testPhone').value.trim(),status=document.getElementById('smsTestStatus'),button=document.getElementById('smsTestButton');if(!actor||!phone){status.textContent='관리자로 로그인한 뒤 본인 휴대폰 번호를 입력해주세요.';return;}if(!window.confirm('입력한 번호로 테스트 문자 1건을 발송할까요? SOLAPI 발송 비용이 발생할 수 있습니다.'))return;button.disabled=true;status.textContent='테스트 문자를 접수하는 중…';try{var res=await KCLAccount.rpc('sendTestSMS',[phone,actor]);status.textContent=res?.message||'테스트 문자의 접수 여부를 확인하지 못했습니다.';}catch{status.textContent='접수 여부를 확인하지 못했습니다. 중복 발송을 피하려면 먼저 SOLAPI 발송 내역을 확인해주세요.';}finally{button.disabled=false;}}
 function isAdmin(res){var t=String((res&&(res.accountType||res.type))||'').toUpperCase();var rows=Array.isArray(res&&res.operatorRows)?res.operatorRows:[];return res && (t==='ADMIN'||/관리자|admin|총괄/i.test(res.role||'')||rows.some(function(r){return String(r.accountType||'').toUpperCase()==='ADMIN'||/관리자|admin|총괄/i.test(r.role||'');}));}

@@ -22,13 +22,18 @@ async function check(page,label,root='body'){
 try{
  const home=await qa.page();await home.goto(qa.origin+'/');
  await home.waitForFunction(()=>!document.documentElement.classList.contains('kcl-home-intro'));
+ assert.equal(await home.getByRole('link',{name:'코리아커피리그',exact:true}).count(),1);
+ assert.equal(await home.getByRole('heading',{level:1}).textContent(),'이용 메뉴');
  assert.deepEqual(await home.locator('.home-actions a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['/assessment/','/debriefing/','/admin/']);
  assert.equal(await home.locator('.home-competitions li').count(),7);
+ assert.equal(await home.locator('.home-competitions').isVisible(),false);
  await check(home,'home');
  await home.setViewportSize({width:360,height:800});
  assert.ok(await home.locator('.home-actions').evaluate(el=>el.getBoundingClientRect().bottom<800),'all three entries visible without scrolling on a typical phone');
  await home.keyboard.press('Tab');assert.equal(await home.locator('.kcl-skip-link').evaluate(el=>el===document.activeElement),true);
  await home.keyboard.press('Enter');await home.keyboard.press('Tab');assert.equal(await home.locator('.home-actions a').first().evaluate(el=>el===document.activeElement),true);
+ await home.getByText('지원 대회 7개',{exact:true}).click();assert.equal(await home.locator('.home-competitions').isVisible(),true);
+ await home.getByText('지원 대회 7개',{exact:true}).click();assert.equal(await home.locator('.home-competitions').isVisible(),false);
  for(const href of ['/assessment/','/debriefing/','/admin/']){
   await home.goto(qa.origin+'/');await home.locator('.home-actions a[href="'+href+'"]').click();assert.equal(new URL(home.url()).pathname,href);
  }

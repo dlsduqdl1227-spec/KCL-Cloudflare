@@ -79,18 +79,21 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <script defer src="/assets/registry-workspace.js?v=276b"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=278">
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=280">
+<link rel="stylesheet" href="/assets/kcl-shell.css?v=322">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
 </head>
 <body class="registry-workspace">
+<header class="kcl-site-header"><div class="kcl-site-inner">
+  <a class="kcl-site-brand" href="/"><span class="kcl-site-mark" aria-hidden="true">KCL</span>코리아커피리그</a>
+  <nav class="kcl-site-menu" aria-label="운영센터 이동"><a href="/admin/">운영센터</a><a href="/assessment/?admin=1">대회 운영</a><a href="/debriefing/?from=admin&amp;preview=1">디브리핑</a></nav>
+</div></header>
 <div class="wrap">
   <div class="top">
     <div>
-      <div class="workspace-eyebrow">KCL 운영센터</div>
       <h1 class="brand">등록·데이터 관리</h1>
-      <div class="sub">선수·심사위원 등록부터 권한·일정·데이터 초기화까지 관리합니다.</div>
+      <div class="sub">대회를 선택한 뒤 참가자와 심사위원을 관리하세요.</div>
     </div>
-    <nav class="nav" aria-label="운영센터 이동"><a href="/admin/">운영센터 홈</a><a href="/registry/" aria-current="page" aria-label="등록·데이터 관리">등록·데이터</a><a href="/assessment/?admin=1">대회 운영</a><a href="/debriefing/?from=admin&amp;preview=1" aria-label="디브리핑 확인">디브리핑</a></nav>
   </div>
 
   <div class="card" id="loginCard">
