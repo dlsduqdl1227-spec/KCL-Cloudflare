@@ -2026,7 +2026,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <script src="/assets/all-competition-backup.js?v=319"></script>
-<script src="/assets/final-evaluation-workflow.js?v=303"></script>
+<script src="/assets/final-evaluation-workflow.js?v=322"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=258">
 <script defer src="/assets/kcl-ui.js?v=213"></script>
@@ -5530,7 +5530,7 @@ function updateSelectReviewButton_() {
   var isMobHeadEntry = isMobMenu && isHeadRoleForCode_(code) && !isTeamLeaderForCode_(code) && !isAdminRole();
   if (evalBtn) {
     evalBtn.style.display = isKcrMenu ? 'none' : 'block';
-    evalBtn.textContent = isMobHeadEntry ? 'MOB 헤드 켈리브레이션 입력' : '대회평가시작';
+    evalBtn.textContent = isMobHeadEntry ? 'MOB 헤드 켈리브레이션 입력' : '대회 평가 시작';
   }
   var canCal = !!(_selComp && canCalibrationCode_(code));
   if (calStationBtn) {
@@ -5554,7 +5554,7 @@ function updateSelectReviewButton_() {
   }
   if (reviewBtn) {
     reviewBtn.style.display = (_selComp && canReviewCode_(code) && !isKcrMenu && !isMobHeadEntry) ? 'block' : 'none';
-    reviewBtn.textContent = isKcrMenu ? '내평가검수' : ((isAdminRole() || isTeamLeaderForCode_(code)) ? '검수 / 현황 보기' : '내평가검수');
+    reviewBtn.textContent = isKcrMenu ? '내 평가 검수' : ((isAdminRole() || isTeamLeaderForCode_(code)) ? '검수 / 현황 보기' : '내 평가 검수');
     if (finalRoundForCode_(code)) { reviewBtn.textContent='반려된 평가 수정';reviewBtn.style.display=isKcrMenu||isMobHeadEntry?'none':'block'; }
   }
   document.querySelectorAll('[data-kcr-select-actions]').forEach(function(wrap){
@@ -5565,7 +5565,7 @@ function updateSelectReviewButton_() {
     var reviewButton = wrap.querySelector('[data-kcr-mode="review"]');
     if (stationButton) { stationButton.disabled = false; stationButton.textContent = '켈리브레이션'; }
     if (reviewButton) reviewButton.disabled = !canReviewCode_(code);
-    if (reviewButton) reviewButton.textContent='내평가검수';
+    if (reviewButton) reviewButton.textContent='내 평가 검수';
   });
   if (seedVoteBtn) {
     var isIkrcFinal = isIkrcFinalConfig_(_selComp);
@@ -6290,7 +6290,7 @@ function adminRenderRunCards_() {
       '</div></div>' +
       '<div class="admin-comp-actions">' +
         workflowBefore +
-        '<button class="primary" data-act="eval">대회평가시작</button>' +
+        '<button class="primary" data-act="eval">대회 평가 시작</button>' +
         '<button data-act="review">평가 관리 · 조회/수정/삭제</button>' +
         workflowAfter +
         '<button data-act="rank">실시간 순위 / 디브리핑</button>' +
@@ -6495,8 +6495,8 @@ function loadTeamPanel() {
               '<div class="admin-comp-actions team-actions' + (cardCode === 'KCR' ? ' kcr-team-judge-actions' : '') + '">' +
                 (cardCode === 'KCR' ? '<button data-act="judge-cal-input">켈리브레이션</button>' + (cardHead ? '<button data-act="judge-cal-result">켈리브레이션 확인</button>' : '') : '') +
                 (cardCode === 'IKRC' ? '<button data-act="judge-cal-input">전체 켈리브레이션</button>' : '') +
-                '<button class="primary" data-act="judge-eval">' + (cardCode === 'KCR' ? '대회평가' : (mobHeadCard ? 'MOB 헤드 켈리브레이션 입력' : '대회평가시작')) + '</button>' +
-                (mobHeadCard ? '' : '<button data-act="judge-review">' + (cardCode !== 'KCR' && c.currentRound !== '예선' ? '반려된 평가 수정' : '내평가검수') + '</button>') +
+                '<button class="primary" data-act="judge-eval">' + (cardCode === 'KCR' ? '대회평가' : (mobHeadCard ? 'MOB 헤드 켈리브레이션 입력' : '대회 평가 시작')) + '</button>' +
+                (mobHeadCard ? '' : '<button data-act="judge-review">' + (cardCode !== 'KCR' && c.currentRound !== '예선' ? '반려된 평가 수정' : '내 평가 검수') + '</button>') +
                 (cardHead && (cardCode === 'MOB' || cardCode === 'IKRC') ? '<button data-act="judge-cal-result">' + (cardCode === 'MOB' ? 'MOB 심사 켈리브레이션' : '심사 켈리브레이션') + '</button>' : '') +
               '</div>';
             judgeCard.querySelector('[data-act="judge-eval"]').onclick = (function(cfg){ return function(){ _selComp = cfg; goEval(); }; })(c);
@@ -6515,7 +6515,7 @@ function loadTeamPanel() {
             ? '<button data-act="mob-sens-cal">센서리 심사 켈리브레이션</button><button data-act="mob-tech-cal">테크니컬 심사 켈리브레이션</button>'
             : '';
           var ikrcWorkflowButtons = cardCode === 'IKRC'
-            ? '<button data-act="ikrc-cal-input">전체 켈리브레이션</button><button class="primary" data-act="eval">대회평가시작</button><button data-act="review">' + (c.currentRound !== '예선' ? '평가 관리 · 반려' : '평가 검수/수정') + '</button><button data-act="ikrc-cal-result">심사 켈리브레이션</button>'
+            ? '<button data-act="ikrc-cal-input">전체 켈리브레이션</button><button class="primary" data-act="eval">대회 평가 시작</button><button data-act="review">' + (c.currentRound !== '예선' ? '평가 관리 · 반려' : '평가 검수/수정') + '</button><button data-act="ikrc-cal-result">심사 켈리브레이션</button>'
             : '';
           var kcrCalibrationButtons = String(c.code || '').toUpperCase() === 'KCR'
             ? '<button data-act="kcr-cal-station">켈리브레이션</button><button data-act="kcr-cal-result">켈리브레이션 확인</button>'
@@ -6548,7 +6548,7 @@ function loadTeamPanel() {
               kcrStationManageButton +
               '<button data-act="save-cfg">' + ((String(c.code).toUpperCase()==='KCR' || String(c.code).toUpperCase()==='IKRC') ? '스테이션 설정 저장' : '운영 설정 저장') + '</button>' +
               ikrcWorkflowButtons +
-              (hasPrimaryEvaluationEntry ? '<button class="primary" data-act="eval">' + (kcacFinalEntry ? '결선 평가표' : '대회평가시작') + '</button>' : '') +
+              (hasPrimaryEvaluationEntry ? '<button class="primary" data-act="eval">' + (kcacFinalEntry ? '결선 평가표' : '대회 평가 시작') + '</button>' : '') +
               '<button' + (hasPrimaryEvaluationEntry ? '' : ' class="primary"') + ' data-act="rank">실시간 순위</button>' +
               (cardCode === 'IKRC' ? '' : '<button data-act="review">' + (c.currentRound !== '예선' ? '평가 관리 · 반려' : '평가 검수/수정') + '</button>') +
               '<button data-act="score-backup">점수·검수 백업</button>' +
@@ -6657,7 +6657,7 @@ function renderCompList() {
             '<button type="button" data-kcr-mode="cal-station">켈리브레이션</button>' +
             ((isHeadRoleForCode_('KCR') || isAdminRole() || isTeamLeaderForCode_('KCR')) ? '<button type="button" data-kcr-mode="cal-result">켈리브레이션 확인</button>' : '') +
             '<button type="button" class="primary" data-kcr-mode="eval">대회평가</button>' +
-            '<button type="button" data-kcr-mode="review">내평가검수</button>' +
+            '<button type="button" data-kcr-mode="review">내 평가 검수</button>' +
           '</div>'
         : '');
     div.onclick = function() {
@@ -7321,7 +7321,7 @@ function refreshKcrReviewComparison_(item, container) {
   loadKcrReviewDetail_(item,function(latest){
     if(!action.finish())return;
     if(!container.isConnected || _judge.judgeToken!==token || _reviewState.code!=='KCR' || _reviewState.current!==item)return;
-    if(!latest || !latest._stddev){toast('현재 통계를 확인할 수 없습니다. 내평가검수 목록에서 다시 확인해주세요.',true);return;}
+    if(!latest || !latest._stddev){toast('현재 통계를 확인할 수 없습니다. 내 평가 검수 목록에서 다시 확인해주세요.',true);return;}
     item._stddev=latest._stddev;
     container.querySelector('.kcr-review-comparison-body').innerHTML=buildKcrStationComparisonHtml_(latest._stddev);
     toast('스테이션 통계를 갱신했습니다. 작성 내용은 그대로 유지됩니다.');
@@ -7366,7 +7366,7 @@ function buildStddevHtml_(stats, code) {
   var scopeNote = c === 'KCR'
     ? '같은 라운드·같은 참가자번호·같은 스테이션의 켈리브레이션 최신 제출값 기준입니다. 이 데이터는 공식 점수·순위에 반영되지 않는 읽기 전용 기준 확인 자료입니다.'
     : c === 'IKRC'
-    ? ('같은 라운드·같은 샘플·같은 스테이션의 공식 평가 최신 제출값 기준입니다. '+'헤드 점수는 비교·표준편차 확인에만 사용하며, 순위는 센서리 평균만 반영합니다. ' + (isIkrcHeadMonitor_() ? '헤드 통계 화면은 점수·코멘트·검수 상태를 변경하지 않는 읽기 전용입니다.' : '일반 심사위원의 내평가검수에서는 본인 점수만 수정할 수 있습니다.') + (stats.team ? ' 스테이션: ' + escHtml(stats.team) + '.' : ''))
+    ? ('같은 라운드·같은 샘플·같은 스테이션의 공식 평가 최신 제출값 기준입니다. '+'헤드 점수는 비교·표준편차 확인에만 사용하며, 순위는 센서리 평균만 반영합니다. ' + (isIkrcHeadMonitor_() ? '헤드 통계 화면은 점수·코멘트·검수 상태를 변경하지 않는 읽기 전용입니다.' : '일반 심사위원의 내 평가 검수에서는 본인 점수만 수정할 수 있습니다.') + (stats.team ? ' 스테이션: ' + escHtml(stats.team) + '.' : ''))
     : '동일 참가자·동일 라운드의 심사위원별 최신 제출 점수 기준입니다. 점수 편차 확인용이며 총점 계산에는 별도로 반영되지 않습니다.';
   html += '<div style="font-size:11px;color:var(--muted);line-height:1.6;margin-top:10px">' + scopeNote + (c === 'IKRC' ? ' 비교 참여 인원 (점수 반영 인원과 별도): ' : ' 심사위원 수: ') + escHtml(String(stats.judgeCount || 0)) + '</div>' + scoreSpreadGuideHtml_() + '</div>';
   return html;
@@ -7582,7 +7582,7 @@ function updateReviewGroupStatus_(groupItem, newStatus, row, statusBtn) {
   var title = reviewGroupTitle_(groupItem, _reviewState.code);
   var reopenIkrc = String(_reviewState.code || '').toUpperCase() === 'IKRC' && newStatus === '미검수' && reviewManageScopeForCode_('IKRC');
   var confirmText = reopenIkrc
-    ? (title + '의 센서리 제출 ' + items.length + '개를 재평가 가능 상태로 바꿀까요?\n심사위원은 내평가검수에서 다시 수정할 수 있고, 기존 스테이션 최종확정은 자동 해제됩니다.')
+    ? (title + '의 센서리 제출 ' + items.length + '개를 재평가 가능 상태로 바꿀까요?\n심사위원은 내 평가 검수에서 다시 수정할 수 있고, 기존 스테이션 최종확정은 자동 해제됩니다.')
     : (title + '의 검수 항목 ' + items.length + '개를 모두 ' + newStatus + ' 처리할까요?');
   if (!confirm(confirmText)) return true;
   showOverlay();
@@ -7728,7 +7728,7 @@ function renderReviewRowsInto_(list, code, headers, supersededCount, target) {
       var newS = item.status === '미검수' ? '검수완료' : '미검수';
       if (reviewGroupItems_(item).length > 1 && updateReviewGroupStatus_(item, newS, row, statusBtn)) return;
       var reopenSingleIkrc = String(code || '').toUpperCase() === 'IKRC' && newS === '미검수' && reviewManageScopeForCode_('IKRC');
-      if (!confirm(reopenSingleIkrc ? '이 센서리 제출을 재평가 가능 상태로 바꿀까요?\n심사위원은 내평가검수에서 다시 수정할 수 있고, 기존 스테이션 최종확정은 자동 해제됩니다.' : (newS + ' 으로 변경하시겠습니까?'))) return;
+      if (!confirm(reopenSingleIkrc ? '이 센서리 제출을 재평가 가능 상태로 바꿀까요?\n심사위원은 내 평가 검수에서 다시 수정할 수 있고, 기존 스테이션 최종확정은 자동 해제됩니다.' : (newS + ' 으로 변경하시겠습니까?'))) return;
       google.script.run
         .withSuccessHandler(function(res) {
           if (!res.success) { toast(res.message, true); return; }
@@ -12052,9 +12052,9 @@ function renderKcrStationChoices_() {
   if (!stations.length) wrap.innerHTML = '<div class="review-edit-help" style="grid-column:1/-1">선택한 조건에 오픈된 스테이션이 없습니다. 예선 일차 또는 운영 설정을 확인해주세요.</div>';
   if (help) help.textContent = isActiveCalibrationMode_()
     ? '켈리브레이션용 스테이션의 참가자번호만 표시됩니다. 제출 결과는 점수·코멘트·표준편차 확인용이며 공식 순위에는 반영되지 않습니다.'
-    : '평가완료 후에도 내평가검수에서 점수·스마트태그·코멘트를 수정할 수 있습니다. 수정완료 즉시 순위에 반영되며 새 평가로 중복 제출은 차단됩니다.';
+    : '평가완료 후에도 내 평가 검수에서 점수·스마트태그·코멘트를 수정할 수 있습니다. 수정완료 즉시 순위에 반영되며 새 평가로 중복 제출은 차단됩니다.';
   if (help && !isActiveCalibrationMode_() && _kcrCompletionState && _kcrCompletionState.ownerToken === (_judge.judgeToken || '') && _kcrCompletionState.officialUnits.length) {
-    var review = document.createElement('button'); review.type='button'; review.className='btn'; review.textContent='내평가검수'; review.onclick=function(){goReview();}; help.appendChild(review);
+    var review = document.createElement('button'); review.type='button'; review.className='btn'; review.textContent='내 평가 검수'; review.onclick=function(){goReview();}; help.appendChild(review);
   }
 }
 
@@ -12070,7 +12070,7 @@ function startKcrStation_(stationId) {
   var done = kcrStationCompletion_(station, isActiveCalibrationMode_());
   if (!done) { toast('제출 여부를 먼저 확인해주세요. 새로고침을 눌러 다시 확인할 수 있습니다.', true); return; }
   cups = cups.filter(function(unit){return done.indexOf(String(unit)) < 0;});
-  if (!cups.length) { toast('이미 평가완료된 스테이션입니다. 내평가검수에서 확인·수정해주세요.', true); return; }
+  if (!cups.length) { toast('이미 평가완료된 스테이션입니다. 내 평가 검수에서 확인·수정해주세요.', true); return; }
   var registered = registeredTargetsForRange_('KCR', cups);
   if (!registered.success) { toast(registered.message, true); return; }
   if (registered.validated && registered.missing.length) {
@@ -12727,7 +12727,7 @@ function useCuppingComment(comment) {
 }
 
 function cuppingSubmitAll() {
-  if (_cupping.submitted) { toast('이미 평가완료되었습니다. 내평가검수에서 수정해주세요.'); return; }
+  if (_cupping.submitted) { toast('이미 평가완료되었습니다. 내 평가 검수에서 수정해주세요.'); return; }
   if (_kcrSubmitting) { toast('제출 처리 중입니다. 잠시 기다려주세요.'); return; }
   saveCuppingCurrentFromDOM();
   if (!_cupping.cups.length) return;

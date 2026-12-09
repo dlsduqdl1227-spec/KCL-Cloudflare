@@ -39,8 +39,8 @@ assert.ok(stationButton >= 0 && stationButton < evalButton);
 assert.ok(evalButton < reviewButton);
 assert.ok(reviewButton < resultButton);
 assert.match(assessment.slice(stationButton, evalButton), />전체 켈리브레이션</);
-assert.match(assessment.slice(evalButton, reviewButton), />대회평가시작</);
-assert.match(assessment.slice(reviewButton, resultButton), />내평가검수</);
+assert.match(assessment.slice(evalButton, reviewButton), />대회 평가 시작</);
+assert.match(assessment.slice(reviewButton, resultButton), />내 평가 검수</);
 assert.match(assessment.slice(resultButton, resultButton + 240), />심사 켈리브레이션</);
 
 // 표시 명칭만 바뀌고, 서버가 순위에서 제외하는 기존 station calibration 모드는 유지한다.
@@ -126,7 +126,7 @@ assert.match(adminCardsSource, /workflowBefore = '<button data-act="ikrc-cal-inp
 assert.match(adminCardsSource, /workflowAfter = '<button data-act="ikrc-cal">심사 켈리브레이션<\/button>'/);
 const adminWorkflowAssembly = [
   "workflowBefore +",
-  "data-act=\"eval\">대회평가시작",
+  "data-act=\"eval\">대회 평가 시작",
   "data-act=\"review\">",
   "workflowAfter +",
 ];
@@ -135,8 +135,8 @@ for (let i = 1; i < adminWorkflowAssembly.length; i += 1) {
 }
 const teamPanelSource = functionSource(assessment, "loadTeamPanel");
 assert.match(teamPanelSource, /전체 켈리브레이션/);
-assert.match(teamPanelSource, /대회평가시작/);
-assert.match(teamPanelSource, /내평가검수/);
+assert.match(teamPanelSource, /대회 평가 시작/);
+assert.match(teamPanelSource, /내 평가 검수/);
 assert.match(teamPanelSource, /심사 켈리브레이션/);
 assert.match(teamPanelSource, /data-act="kcr-cal-station">켈리브레이션/);
 assert.match(teamPanelSource, /MOB 심사 켈리브레이션/);

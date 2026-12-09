@@ -77,7 +77,7 @@ const selectButtonSource = functionSource(assessment, "updateSelectReviewButton_
 assert.match(selectButtonSource, /calAllBtn\.style\.display = canCal && !isKcrMenu && !isIkrcMenu/);
 assert.match(selectButtonSource, /calTeamBtn\.style\.display = canCal && !isKcrMenu && !isIkrcMenu/);
 assert.doesNotMatch(selectButtonSource, /스테이션별 켈리브레이션/);
-assert.match(selectButtonSource, /'내평가검수'/);
+assert.match(selectButtonSource, /'내 평가 검수'/);
 assert.match(selectButtonSource, /'심사 켈리브레이션'/);
 assert.doesNotMatch(selectButtonSource, /스테이션 선택'\)\)/);
 const setupSource = functionSource(assessment, "showIkrcSetup");

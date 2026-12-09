@@ -28,7 +28,7 @@ function extractFunction(source, name) {
   throw new Error(`${name} function incomplete`);
 }
 
-assert.match(assessment, /id="btn-eval"[^>]*>대회평가시작/);
+assert.match(assessment, /id="btn-eval"[^>]*>대회 평가 시작/);
 assert.match(assessment, /id="btn-calibration-all"[^>]*>전체 켈리브레이션</);
 assert.match(assessment, /id="btn-calibration-team"[^>]*>팀별 켈리브레이션</);
 assert.ok(assessment.indexOf('id="btn-calibration-station"') < assessment.indexOf('id="btn-eval"'), "Calibration entry must appear before evaluation");
@@ -38,7 +38,7 @@ assert.match(extractFunction(assessment, "evaluationTeamForSubmit_"), /전체 �
 assert.match(extractFunction(assessment, "goCalibration"), /setEvaluationPurpose_\('calibration', scope\)/);
 assert.match(extractFunction(assessment, "updateSelectReviewButton_"), /스테이션 켈리브레이션/);
 assert.match(extractFunction(assessment, "updateSelectReviewButton_"), /전체 켈리브레이션/);
-assert.match(extractFunction(assessment, "updateSelectReviewButton_"), /내평가검수/);
+assert.match(extractFunction(assessment, "updateSelectReviewButton_"), /내 평가 검수/);
 
 const purposeContext = { _selComp:{code:"IKRC"}, judgeTeamForSubmit:()=>"2팀" };
 vm.createContext(purposeContext);

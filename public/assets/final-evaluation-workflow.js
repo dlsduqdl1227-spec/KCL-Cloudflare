@@ -40,7 +40,7 @@ function renderFinalEvaluationList_(list,code){
   var scoped=list.filter(function(item){return item.finalWorkflow&&item.round===round;});
   var returned=scoped.filter(function(item){return item.status==='반려';});
   var showSubmitted=manager||code==='KCR',visible=showSubmitted?scoped:returned;
-  document.getElementById('review-title').textContent=(_reviewState.name||code)+' · '+(manager?'평가 관리':code==='KCR'?'내평가검수':'반려된 평가 수정');
+  document.getElementById('review-title').textContent=(_reviewState.name||code)+' · '+(manager?'평가 관리':code==='KCR'?'내 평가 검수':'반려된 평가 수정');
   document.getElementById('review-stat').textContent=competitionRoundLabel_(code,round)+' · '+(showSubmitted?'평가완료 '+(scoped.length-returned.length)+'건 · ':'')+'반려 '+returned.length+'건';
   document.getElementById('review-total-label').textContent=showSubmitted?'제출':'반려';
   document.getElementById('review-count-val').textContent=(showSubmitted?scoped.length:returned.length)+'건';

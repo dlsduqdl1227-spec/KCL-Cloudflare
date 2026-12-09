@@ -26,7 +26,7 @@ try{
   assert.equal(await page.locator('#review-list .review-edit-btn').count(),1,'only the selected cup is shown');
   assert.equal(await page.evaluate(()=>_reviewState.list.every(x=>(x['심사위원명']||x.judgeName)===_judge.name)),true,'head list is own-only');
   assert.equal(await page.locator('#kcr-review-comparison').innerText(),'','peer results do not clutter own edit list');
-  assert.match(await page.locator('#review-title').innerText(),/내평가검수/);
+  assert.match(await page.locator('#review-title').innerText(),/내 평가 검수/);
   assert.equal(await page.locator('#review-count-val').innerText(),'8건');
   assert.doesNotMatch(await page.locator('#review-list').innerText(),/숨겨야 하는|반려된 평가가 없습니다/);
   assert.equal(await page.locator('.final-return-btn').count(),0);
