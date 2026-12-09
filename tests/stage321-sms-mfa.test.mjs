@@ -64,6 +64,10 @@ test('diagnoses inactive production credentials without sending a text or exposi
     assert.equal(unknown.success,false);assert.equal(unknown.challengeToken,undefined);
     assert.equal(api.db.prepare('SELECT status FROM sms_logs ORDER BY id DESC LIMIT 1').get().status,'UNKNOWN');
     assert.equal((await api.ok('getAccountSecurityStatus',api.actor)).enabled,false);
+    api.setMode('redirect');
+    assert.equal((await api.call('beginSmsMfaEnrollment',{useRecentLogin:true},api.actor)).body.success,false);
+    assert.equal(api.db.prepare("SELECT json_extract(response_json,'$.httpStatus') AS http FROM sms_logs ORDER BY id DESC LIMIT 1").get().http,302);
+    assert.equal(api.messages.length,3,'each attempt sends at most one request to the authorized provider endpoint');
   }finally{api.close();}
 });
 
