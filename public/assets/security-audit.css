@@ -1,0 +1,28 @@
+#account-security-page{width:min(1120px,calc(100% - clamp(32px,8vw,80px)));padding-inline:0}
+#account-security-page .mc-notice{background:var(--kcl-shell-tint)}
+#account-security-page .mc-notice.error{background:#fff5e9}
+.security-card-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.security-card-head h2,.security-card-head p{margin:0}
+.security-filter{display:grid;gap:6px;max-width:270px;margin-bottom:12px}
+.security-filter label{margin:0}
+.security-rows{padding:0;margin:0;list-style:none;border-top:1px solid var(--mc-line)}
+.security-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--mc-line)}
+.security-row-copy{min-width:0;overflow-wrap:anywhere}
+.security-row-copy p{margin:3px 0 0}
+.security-row-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.security-empty{padding:20px 0;color:var(--mc-muted)}
+.security-tag{display:inline-block;padding:3px 9px;border-radius:7px;background:var(--kcl-shell-tint);color:var(--mc-ink);font-size:12px;font-weight:650}
+.security-tag.denied{color:#892a2a;background:#fae8e5}
+.mc-page button.security-outline-danger{color:#8c2424;border-color:#c49c94}
+.mc-page button.security-danger{color:#fff;background:#892a2a;border-color:#892a2a}
+.security-dialog:not([open]){display:none}
+.security-dialog[open]{width:min(460px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;color:var(--mc-ink)}
+.security-dialog::backdrop{background:#262420a6}
+.security-dialog .mc-actions{margin-bottom:0;justify-content:flex-end}
+.security-error{color:#8c2424;font-size:14px}
+.security-error:empty{display:none}
+@media(max-width:550px){
+ .security-row{align-items:start;gap:8px}
+ .security-row button{padding-inline:10px}
+ .security-filter{max-width:none}
+}

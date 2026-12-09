@@ -1,0 +1,114 @@
+(function(){
+  'use strict';
+  const byId=id=>document.getElementById(id);
+  const labels={
+    ADMIN_LOGIN_FAILED:'관리자 로그인 실패',OPERATOR_LOGIN_FAILED:'운영 계정 로그인 실패',
+    ASSESSMENT_LOGIN_SECURITY_FAILED:'평가 로그인 보안번호 실패',OPERATOR_LOGIN_RATE_LIMITED:'반복 로그인 요청 제한',
+    ADMIN_LOGIN_SUCCESS:'관리자 로그인',OPERATOR_LOGIN_SUCCESS:'운영 계정 로그인',SECURITY_ACCESS_DENIED:'보안 메뉴 접근 거부',
+    ACCESS_IP_BLOCKED:'차단된 IP의 접속',ACCESS_IP_BLOCK_ADDED:'접속 차단 적용',ACCESS_IP_BLOCK_REMOVED:'접속 차단 해제',
+    LOGIN_SECURITY_CODE_CREATED:'전체 로그인 보안번호 생성',LOGIN_SECURITY_CODE_CHANGED:'전체 로그인 보안번호 변경',
+    LOGIN_SECURITY_CODE_DELETED:'전체 로그인 보안번호 삭제',OPERATOR_REGISTRY_CHANGED:'운영 계정·등록 권한 변경',
+    ADMIN_REGISTRY_CHANGED:'관리자 명단 변경',REGISTRY_RESET:'대회 기록 정리',
+    ADMIN_ALL_BACKUP_STARTED:'전체 백업 요청',ADMIN_ALL_BACKUP_COMPLETED:'전체 백업 수집 완료',
+    MFA_ENABLED:'2단계 인증 설정',MFA_DISABLED:'2단계 인증 해제',MFA_ENROLLMENT_STARTED:'2단계 인증 등록 요청',
+    MFA_LOGIN_SUCCESS:'2단계 인증 로그인',MFA_RECOVERY_LOGIN:'복구 코드 로그인',
+    MFA_RECOVERY_ROTATED:'복구 코드 재발급',MFA_VERIFICATION_FAILED:'2단계 인증 실패'
+  };
+  const number=new Intl.NumberFormat('ko-KR');
+  const date=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  const format=value=>Number.isFinite(Date.parse(value))?date.format(new Date(value)):'확인 불가';
+  const node=(tag,value,cls)=>{const el=document.createElement(tag);if(value)el.textContent=value;if(cls)el.className=cls;return el;};
+  const empty=(list,message)=>list.replaceChildren(node('li',message,'security-empty'));
+
+  let api, actor, notify, data, selected, opener, busy=false, loading=false, initialized=false;
+  function begin(entry, remove, source){
+    const form=byId('security-block-form'), modal=byId('security-block-dialog');
+    selected={entry,remove};opener=source;
+    form.reset();form.elements.reason.required=!remove;
+    byId('security-block-error').textContent='';
+    byId('security-block-title').textContent=remove?'접속 차단 해제':'접속 일시 차단';
+    byId('security-block-description').textContent=remove
+      ? entry.ip+' 주소의 차단을 즉시 해제할까요?'
+      : entry.ip+' 주소에서 오는 KCL 앱 요청을 차단합니다. 같은 와이파이·공용 네트워크의 정상 사용자도 차단될 수 있습니다.';
+    byId('security-block-options').hidden=remove;
+    byId('security-block-submit').textContent=remove?'차단 해제':'차단 적용';
+    byId('security-block-submit').classList.toggle('security-danger',!remove);
+    modal.showModal();byId('security-block-cancel').focus();
+  }
+  function action(text,item,remove){
+    const button=node('button',text,remove?'secondary':'secondary security-outline-danger');
+    button.type='button';button.setAttribute('aria-label',text+' '+item.ip);
+    button.onclick=()=>begin(item,remove,button);return button;
+  }
+  function renderEvents(){
+    const list=byId('security-events'), mode=byId('security-filter').value;
+    const records=(data?.events||[]).filter(item=>mode==='all'||(mode==='denied')===(item.status==='DENIED'));
+    if(!records.length){empty(list,'선택한 유형의 보안 기록이 없습니다.');return;}
+    list.replaceChildren(...records.map(item=>{
+      const row=node('li','','security-row'), text=node('div','','security-row-copy');
+      const status=item.status==='DENIED'?'거부':item.status==='SUCCESS'?'완료':'요청';
+      const heading=node('div','','security-row-head');
+      heading.append(node('strong',labels[item.action]||'보안 활동'),node('span',status+' · '+number.format(item.count)+'건','security-tag'+(item.status==='DENIED'?' denied':'')));
+      text.append(heading,node('p',[
+        '최근 '+format(item.lastAt),item.actorName,item.ip?'IP '+item.ip+(item.isOwnIp?' (현재 접속)':''):'IP 기록 없음'
+      ].filter(Boolean).join(' · '),'mc-muted'));
+      row.appendChild(text);
+      if(item.canBlock)row.appendChild(action('차단',item,false));
+      else if(item.blocked)row.appendChild(node('span','차단 중','security-tag denied'));
+      return row;
+    }));
+  }
+  function renderBlocks(){
+    const list=byId('security-blocks');
+    if(!data.activeBlocks.length){empty(list,'현재 차단된 접속 주소가 없습니다.');return;}
+    list.replaceChildren(...data.activeBlocks.map(item=>{
+      const row=node('li','','security-row'), text=node('div','','security-row-copy');
+      text.append(node('strong',item.ip),node('p',[item.reason,item.actorName,'만료 '+format(item.expiresAt)].filter(Boolean).join(' · '),'mc-muted'));
+      row.append(text,action('차단 해제',item,true));return row;
+    }));
+  }
+  async function refresh(feedback){
+    if(loading)return;
+    loading=true;
+    const button=byId('security-refresh');
+    button.disabled=true;byId('security-audit').setAttribute('aria-busy','true');
+    try{
+      const result=await api('getAccountSecurityEvents',[actor]);
+      if(!result?.success)throw new Error(result?.message||'보안 기록을 불러오지 못했습니다.');
+      data=result;
+      renderEvents();renderBlocks();
+      notify(feedback||('보안 기록을 확인했습니다. 시간은 한국시간입니다.'+(result.ipAvailable?'':' 현재 접속 IP를 확인할 수 없어 새 차단은 비활성화됩니다.')),false);
+    }catch(error){
+      // Don't keep showing possibly privileged data after a session expires.
+      data=null;
+      empty(byId('security-events'),'기록을 불러올 수 없습니다.');
+      empty(byId('security-blocks'),'차단 목록을 불러올 수 없습니다.');
+      notify(error.message||'보안 기록을 불러오지 못했습니다.',true);
+    }finally{button.disabled=false;loading=false;byId('security-audit').setAttribute('aria-busy','false');}
+  }
+  function install(){
+    if(initialized)return;
+    initialized=true;
+    const modal=byId('security-block-dialog'),form=byId('security-block-form'),cancel=byId('security-block-cancel'),submit=byId('security-block-submit');
+    byId('security-filter').onchange=renderEvents;
+    byId('security-refresh').onclick=()=>refresh();
+    cancel.onclick=()=>{if(!busy)modal.close();};
+    modal.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+    modal.addEventListener('close',()=>{if(opener?.isConnected)opener.focus();selected=null;});
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(!selected||busy)return;
+      busy=true;cancel.disabled=submit.disabled=true;
+      byId('security-block-error').textContent='';
+      try{
+        const {entry,remove}=selected;
+        const input=remove?{ip:entry.ip}:{eventId:entry.eventId,hours:Number(form.elements.hours.value),reason:form.elements.reason.value};
+        const result=await api(remove?'unblockOperatorIp':'blockOperatorIp',[input,actor]);
+        if(!result?.success)throw new Error(result?.message||'변경을 적용하지 못했습니다.');
+        opener=null;modal.close();await refresh(result.message);byId('security-refresh').focus();
+      }catch(error){byId('security-block-error').textContent=error.message||'변경을 적용하지 못했습니다.';}
+      finally{busy=false;cancel.disabled=submit.disabled=false;}
+    };
+  }
+  window.KCLSecurityAudit={load:function(account,rpc,message){actor=account;api=rpc;notify=message;install();return refresh();}};
+})();

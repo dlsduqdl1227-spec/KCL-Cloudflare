@@ -54,28 +54,23 @@
     }
     async function refresh(){
       status=requireSuccess(await rpc('getAccountSecurityStatus',[actor]));actor=status.actor;saveActor(actor);
-      document.getElementById('security-profile').textContent=actor.name+' · '+(status.isAdmin?'관리자':'운영 계정');
+      document.getElementById('security-profile').textContent=status.isAdmin?'총관리자 전용 · '+actor.name:actor.name+' · 운영 계정';
+      document.getElementById('mfa-settings').hidden=!status.enabled&&!status.enrollmentOpen;
       document.getElementById('mfa-state').textContent=status.enabled?(status.method==='sms'?'문자 인증 사용 중 · '+status.maskedPhone:'기존 인증 앱 사용 중'):'미등록 · 기존 로그인 유지';
       document.getElementById('mfa-phone').textContent=status.maskedPhone;
-      document.getElementById('mfa-key-warning').hidden=status.smsReady||status.enabled;
-      begin.hidden=status.enabled||!status.smsReady;confirm.hidden=true;pending=null;
+      document.getElementById('mfa-key-warning').hidden=!status.enrollmentOpen||status.smsReady||status.enabled;
+      begin.hidden=!status.enrollmentOpen||status.enabled||!status.smsReady;confirm.hidden=true;pending=null;
       manage.hidden=!status.enabled;document.getElementById('mfa-manage-details').hidden=!status.enabled;
       document.getElementById('mfa-enroll-credentials').hidden=!status.reauthenticationRequired;
       document.getElementById('mfa-management-sms').hidden=status.method!=='sms';
-      document.getElementById('security-backup-link').hidden=!status.isAdmin;credentialFields();
-      if(status.isAdmin){
-        var audit=await rpc('getAccountSecurityEvents',[actor]);
-        if(audit.success){
-          document.getElementById('security-events-section').hidden=false;
-          var tbody=document.getElementById('security-events');tbody.replaceChildren();
-          var labels={MFA_ENABLED:'2단계 인증 설정',MFA_DISABLED:'2단계 인증 해제',MFA_LOGIN_SUCCESS:'2단계 인증 로그인',MFA_RECOVERY_LOGIN:'복구 코드 로그인',MFA_RECOVERY_ROTATED:'복구 코드 재발급',MFA_VERIFICATION_FAILED:'2단계 인증 실패',ADMIN_LOGIN_FAILED:'관리자 인증 실패',ADMIN_ALL_BACKUP_STARTED:'전체 백업 시작',ADMIN_ALL_BACKUP_COMPLETED:'전체 백업 수집 완료'};
-          audit.events.forEach(function(item){var tr=document.createElement('tr');[labels[item.action]||'계정 보안 활동',String(item.count)+'건',new Date(item.lastAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})].forEach(function(value){var td=document.createElement('td');td.textContent=value;tr.appendChild(td);});tbody.appendChild(tr);});
-          if(!audit.events.length){var tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.textContent='최근 보안 활동이 없습니다.';tr.appendChild(td);tbody.appendChild(tr);}
-        }
-      }
+      credentialFields();document.getElementById('security-audit').hidden=!status.isAdmin;
+      if(status.isAdmin&&window.KCLSecurityAudit)await window.KCLSecurityAudit.load(actor,rpc,message);
     }
-    if(!actor){message('먼저 본인의 운영 계정으로 로그인해주세요. 관리자는 운영센터, 심사위원·팀장은 평가 로그인에서 접속할 수 있습니다.',true);return;}
-    try{await refresh();message('사용 설정한 계정만 다음 로그인부터 문자 6자리 번호로 확인합니다. 앱 설치·QR 등록은 필요 없습니다.');}catch(e){message(e.message,true);return;}
+    if(!actor){message('운영센터에서 총관리자 계정으로 로그인해주세요.',true);return;}
+    try{
+      await refresh();
+      if(!status.isAdmin)message(status.enabled||status.enrollmentOpen?'본인 계정의 인증 설정만 확인할 수 있습니다.':'보안 기록은 총관리자만 확인할 수 있습니다.',!status.enabled&&!status.enrollmentOpen);
+    }catch(e){message(e.message,true);return;}
     begin.onsubmit=async function(event){
       event.preventDefault();var button=begin.querySelector('button');button.disabled=true;
       try{

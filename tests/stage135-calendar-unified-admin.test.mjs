@@ -42,7 +42,7 @@ pickerContext.openDatePicker_({ disabled:false, showPicker(){ pickerOpenCount +=
 assert.equal(pickerOpenCount, 1);
 
 assert.match(registry, /id="tabbtn-players"[^>]*>선수·일정</);
-assert.match(registry, /id="tabbtn-operators"[^>]*>심사위원</);
+assert.match(registry, /id="tabbtn-operators"[^>]*>심사·운영</);
 assert.match(registry, /id="tabbtn-admins"[^>]*>관리자</);
 assert.match(registry, /id="tab-admins"/);
 assert.doesNotMatch(registry, /<option value="ADMIN">관리자<\/option>/);

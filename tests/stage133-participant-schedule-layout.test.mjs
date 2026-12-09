@@ -40,7 +40,7 @@ assert.match(registry, /class="table participant-table"/);
 assert.match(registry, /\.participant-table \.cell-name,.participant-table \.cell-phone\{white-space:nowrap\}/);
 assert.match(registry, /@media\(max-width:700px\)/);
 assert.match(registry, /data-label=/);
-assert.match(registry, /id="participantSortMode"[\s\S]*참가번호 낮은 순[\s\S]*순서 정렬/);
+assert.match(registry, /id="participantSortMode"[^>]*onchange="applyParticipantSort_\(\)"[^>]*>[\s\S]*?참가번호 낮은 순/);
 assert.match(registry, /participantSortMode='number-asc'/);
 
 const sortContext = {};

@@ -38,9 +38,25 @@ try{
  await page.getByRole('combobox',{name:'공통 수정 항목',exact:true}).selectOption('date');await page.getByLabel('공통 입력값',{exact:true}).fill('2026-11-15');await page.locator('#registry-bulk-preview').click();await page.waitForFunction(()=>!document.getElementById('registry-bulk-apply').disabled);await page.locator('#registry-bulk-apply').click();await page.waitForFunction(()=>!document.getElementById('registry-bulk-dialog').open);
  const player=api.db.prepare("SELECT * FROM participants WHERE competition_code='MOB' AND final_cup_no='3'").get();const listed=(await api.rpc('listParticipants','MOB',api.actor)).participants.find(p=>Number(p.rowIndex)===player.id);assert.equal(listed.competitionDate,'2026-08-06');assert.equal(JSON.parse(player.extra_json).roundSchedules.결선.date,'2026-11-15');assert.equal(player.prelim_cup_no,'4');
  await page.locator('[data-roster-phase=all]').click();await page.locator('#participantSelectAll').check();await page.locator('#registry-tools-participants [data-registry-action=edit]').click();assert.deepEqual(await page.locator('#registry-bulk-dialog [data-registry-row]').first().locator('[data-registry-field]').evaluateAll(ns=>ns.map(n=>n.dataset.registryField)),['name','affiliation','phone']);await page.getByRole('button',{name:'닫기',exact:true}).click();
- for(const width of [360,390,768,1440]){await page.setViewportSize({width,height:1000});await page.evaluate(()=>scrollTo(0,0));const state=await inspectPage(page);await page.screenshot({path:'tmp/stage277-qa/registry-'+width+'.png',fullPage:true});assert.equal(state.pageOverflow,false);assert.deepEqual(state.overflow,[],width+'px '+JSON.stringify(await page.locator('#partTable button').evaluateAll(ns=>ns.map(n=>({text:n.innerText,x:Math.round(n.getBoundingClientRect().x)})))));}
+ for(const width of [320,390,768,1440]){
+  await page.setViewportSize({width,height:1000});await page.evaluate(()=>scrollTo(0,0));const state=await inspectPage(page);
+  await page.screenshot({path:'tmp/stage277-qa/registry-'+width+'.png',fullPage:true});
+  assert.equal(state.pageOverflow,false);assert.deepEqual(state.overflow,[],width+'px');
+  const layout=await page.evaluate(()=>{
+   const header=document.querySelector('.kcl-site-inner').getBoundingClientRect(),main=document.querySelector('main.wrap').getBoundingClientRect();
+   const nodes=['#comp','#tabbtn-players','#registry-tools-participants input[type=search]','.registry-create'];
+   return {alignment:Math.abs(header.left-main.left),sortInFilters:!!document.querySelector('.registry-list-filters #participantSortMode'),smallest:Math.min(...nodes.map(s=>document.querySelector(s).getBoundingClientRect().height))};
+  });
+  assert.ok(layout.alignment<1,width+'px header and content have the same gutter');
+  assert.ok(layout.sortInFilters,'sort should stay beside search');
+  assert.ok(layout.smallest>=44,width+'px primary controls have touch-size targets');
+ }
  await page.locator('[data-roster-phase=prelim]').focus();await page.keyboard.press('ArrowRight');assert.equal(await page.locator('[data-roster-phase=finals]').getAttribute('aria-selected'),'true');
- const appearance=await page.evaluate(()=>({background:getComputedStyle(document.body).backgroundColor,button:getComputedStyle(document.querySelector('.registry-create')).backgroundColor}));assert.equal(appearance.background,'rgb(16, 17, 18)');assert.equal(appearance.button,'rgb(0, 113, 227)');
+ const appearance=await page.evaluate(()=>{
+  const theme=document.body.appendChild(document.createElement('div'));theme.style.backgroundColor='var(--kcl-shell-bg)';theme.style.color='var(--kcl-shell-action)';
+  const computed=getComputedStyle(theme),result={expectedBackground:computed.backgroundColor,expectedButton:computed.color,background:getComputedStyle(document.body).backgroundColor,button:getComputedStyle(document.querySelector('.registry-create')).backgroundColor};theme.remove();return result;
+ });
+ assert.equal(appearance.background,appearance.expectedBackground);assert.equal(appearance.button,appearance.expectedButton);
  assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);
- console.log('Stage277: seven competitions share preliminary/final/all tabs; KBC days and main/final remain separate; numbers, dates, selection and batch edit round are isolated; read-only views preserve data; graphite/blue layout and 360–1440px responsive checks passed.');
+ console.log('Stage277: seven competitions share preliminary/final/all tabs; KBC days and main/final remain separate; numbers, dates, selection and batch edit round are isolated; read-only views preserve data; shared shell and 320–1440px responsive checks passed.');
 }finally{await qa.close();api.close();}

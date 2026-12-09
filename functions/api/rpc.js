@@ -1,6 +1,7 @@
 import {randomBase32,matchTotp,encryptTotpSecret,decryptTotpSecret,recoveryDigest,generateRecoveryCodes} from '../../lib/totp.mjs';
 import {KCR_CLASS_ACTIONS,runKcrClassAction} from '../../lib/kcr-class.mjs';
 import {smsSettings,normalizeSmsNumber,SMS_DIAGNOSTIC_MESSAGES,submitSolapiMessage,inspectSolapiConnection} from '../../lib/solapi.mjs';
+import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperatorSecurity} from '../../lib/operator-security.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -161,6 +162,10 @@ export async function onRequestPost(context) {
     });
     if (!action) return json({ success: false, message: 'action이 없습니다.' }, 400, request);
 
+    if (await operatorIpBlocked(env.DB,request)) {
+      await auditOperatorAccess(env.DB,request,'ACCESS_IP_BLOCKED','DENIED','',{sample:true});
+      return json({success:false,code:'ACCESS_BLOCKED',message:'이 접속 주소는 일시 차단되었습니다. 운영 담당자에게 문의해주세요.'},403,request);
+    }
     const ip = clientIp_(request);
     const generalKey = 'api:' + action + ':' + await sha256Hex_(ip || 'unknown');
     // Live review/ranking screens poll frequently. A D1 write for every safe read
@@ -662,7 +667,9 @@ async function dispatch(action, args, env, request) {
     verifyMfaLogin: () => verifyMfaLogin_(env,args[0],request),
     changeMfaRecoveryCodes: () => changeMfaSettings_(env,args[0],args[1],false,request),
     disableAccountMfa: () => changeMfaSettings_(env,args[0],args[1],true,request),
-    getAccountSecurityEvents: () => getAccountSecurityEvents_(env,args[0]),
+    getAccountSecurityEvents: () => getAccountSecurityEvents_(env,args[0],request),
+    blockOperatorIp: () => changeOperatorIpBlock_(env,args[0],args[1],request,false),
+    unblockOperatorIp: () => changeOperatorIpBlock_(env,args[0],args[1],request,true),
     getLoginSecurityStatus: () => getLoginSecurityStatus(env, args[0]),
     setLoginSecurityCode: () => setLoginSecurityCode(env, args[0], args[1]),
     deleteLoginSecurityCode: () => deleteLoginSecurityCode(env, args[0]),
@@ -768,8 +775,23 @@ async function dispatch(action, args, env, request) {
     cleanupCompetitionSheetTabs: async () => ({ success: true, message: 'Cloudflare D1 기준으로 관리 중입니다. 별도 정리 작업은 필요하지 않습니다.', hiddenSheets: [] })
   };
   if (!handlers[action]) return { success: false, message: '아직 1.0ver에 구현되지 않은 기능입니다: ' + action };
+  const auditAction=REGISTRY_SECURITY_ACTIONS_.get(action);
+  if(auditAction){
+    const actor=await getActor(env,args[1]);
+    const result=await handlers[action]();
+    if(result?.success&&actor&&!actor._paperEntry){
+      const target=safeStr(args[0]?.target).toLowerCase();
+      await auditOperatorAccess(env.DB,request,target==='admins'&&auditAction==='OPERATOR_REGISTRY_CHANGED'?'ADMIN_REGISTRY_CHANGED':auditAction,'SUCCESS',actor.name);
+    }
+    return result;
+  }
   return handlers[action]();
 }
+
+const REGISTRY_SECURITY_ACTIONS_=new Map([
+  ...['upsertOperatorAccount','deleteOperatorAccount','importOperators','applyOperatorDateSchedule','bulkApplyOperatorEffectiveDate','bulkUpdateOperatorAssignments','applyRegistryBatch','restoreRegistryBatch'].map(key=>[key,'OPERATOR_REGISTRY_CHANGED']),
+  ...['clearOperators','clearParticipants','clearScores','deleteSelectedParticipantData','deleteSelectedScoreData'].map(key=>[key,'REGISTRY_RESET'])
+]);
 
 async function getConfig(env, actorArg) {
   if(safeStr(actorArg?.judgeToken).startsWith('paper-entry-')){const actor=await getActor(env,{judgeToken:actorArg.judgeToken});if(!actor?._paperEntry)return {success:false,message:'수기 입력 권한을 다시 확인해주세요.'};const cfg=await env.DB.prepare('SELECT * FROM competitions WHERE code=?').bind(actor._paperEntry.code).first();return {success:true,configs:[rowToConfig(paperEntryConfig_(cfg,actor))]};}
@@ -1194,10 +1216,13 @@ async function adminLogin(env, adminId, password, secretCode, request = null, ve
   const idKey = await sha256Hex_(adminId.toLowerCase());
   const idLimit = await authRateLimit_(env, 'admin-login-id:' + idKey, 15, 10 * 60);
   const ipLimit = await authRateLimit_(env, 'admin-login-ip:' + await sha256Hex_(clientIp_(request) || 'unknown'), 60, 10 * 60);
-  if (!idLimit.ok || !ipLimit.ok) return { success: false, message: '관리자 로그인 시도가 많습니다. 잠시 후 다시 시도해주세요.' };
+  if (!idLimit.ok || !ipLimit.ok) {
+    await auditOperatorAccess(env.DB,request,'OPERATOR_LOGIN_RATE_LIMITED','DENIED','',{sample:true});
+    return { success: false, message: '관리자 로그인 시도가 많습니다. 잠시 후 다시 시도해주세요.' };
+  }
   const requiredSecretCode = safeStr(env.KCL_ADMIN_SECRET_CODE || env.ADMIN_SECRET_CODE || '5061');
   if (!timingSafeEqual_(secretCode, requiredSecretCode)) {
-    await logSecurityEvent_(env,'ADMIN_LOGIN_FAILED','',idKey,'DENIED','관리자 인증 실패');
+    await auditOperatorAccess(env.DB,request,'ADMIN_LOGIN_FAILED','DENIED');
     return { success: false, message: '아이디 또는 인증 정보가 올바르지 않습니다.' };
   }
 
@@ -1220,7 +1245,7 @@ async function adminLogin(env, adminId, password, secretCode, request = null, ve
     if (list.some(r => operatorIsAdminRow_(r))) adminCandidates.push({ name: row.name, phone: normalizePhone(row.phone) });
   }
   if (!adminCandidates.length) {
-    await logSecurityEvent_(env,'ADMIN_LOGIN_FAILED','',idKey,'DENIED','관리자 인증 실패');
+    await auditOperatorAccess(env.DB,request,'ADMIN_LOGIN_FAILED','DENIED');
     return { success: false, message: '아이디 또는 비밀번호가 올바르지 않습니다.' };
   }
 
@@ -1236,7 +1261,7 @@ async function adminLogin(env, adminId, password, secretCode, request = null, ve
     }
   }
   if (!matched) {
-    await logSecurityEvent_(env,'ADMIN_LOGIN_FAILED','',idKey,'DENIED','관리자 인증 실패');
+    await auditOperatorAccess(env.DB,request,'ADMIN_LOGIN_FAILED','DENIED');
     return { success: false, message: '아이디 또는 비밀번호가 올바르지 않습니다.' };
   }
   const actor = await buildActorFromOperatorIdentity_(env, matched.name, matched.phone);
@@ -1338,25 +1363,33 @@ async function judgeLogin(env, name, phone, securityCode = '', request = null, v
   if (!phone) return { success: false, message: '연락처를 입력해주세요.' };
   const phoneLimit = await authRateLimit_(env, 'login-phone:' + await sha256Hex_(phone), 20, 10 * 60);
   const ipLimit = await authRateLimit_(env, 'login-ip:' + await sha256Hex_(clientIp_(request) || 'unknown'), 600, 10 * 60);
-  if (!phoneLimit.ok || !ipLimit.ok) return { success: false, message: '로그인 시도가 많습니다. 잠시 후 다시 시도해주세요.' };
+  if (!phoneLimit.ok || !ipLimit.ok) {
+    await auditOperatorAccess(env.DB,request,'OPERATOR_LOGIN_RATE_LIMITED','DENIED','',{sample:true});
+    return { success: false, message: '로그인 시도가 많습니다. 잠시 후 다시 시도해주세요.' };
+  }
   const securityCheck = await verifyLoginSecurityCode_(env, securityCode);
   if (!securityCheck.success) {
-    await logSecurityEvent_(env, 'ASSESSMENT_LOGIN_SECURITY_FAILED', name, await sha256Hex_(phone), 'DENIED', securityCheck.message);
+    await auditOperatorAccess(env.DB,request,'ASSESSMENT_LOGIN_SECURITY_FAILED','DENIED');
     return { success:false, message:securityCheck.message, securityCodeRequired:!!securityCheck.required };
   }
   if (name === '관리자' && phone === '01000000000') {
+    await auditOperatorAccess(env.DB,request,'OPERATOR_LOGIN_FAILED','DENIED');
     return { success: false, message: '기본 관리자 계정은 비활성화되었습니다. 새로 등록한 관리자 계정으로 로그인해주세요.' };
   }
   const rows = await env.DB.prepare('SELECT * FROM operators WHERE phone=? ORDER BY id').bind(phone).all();
   const list = operatorRowsForLogin_(rows.results || [], name, phone);
   if (!list.length) {
+    await auditOperatorAccess(env.DB,request,'OPERATOR_LOGIN_FAILED','DENIED');
     const registered=(rows.results || []).some(row=>normalizePersonName_(row.name)===normalizePersonName_(name));
     if(registered)return {success:false,errorCode:'PERMISSION_DATE_INACTIVE',message:'등록된 계정이지만 현재 심사 적용일이 아닙니다. 관리자에게 적용일을 상시 또는 오늘 날짜로 확인해달라고 요청해주세요.'};
     return { success: false, message: '등록된 정보를 찾을 수 없습니다. 이름과 연락처를 확인해주세요.' };
   }
 
   const admin = list.find(x => operatorIsAdminRow_(x));
-  if(admin)return {success:false,code:'ADMIN_LOGIN_REQUIRED',message:'관리자 계정은 운영센터의 관리자 아이디·비밀번호·시크릿 코드로 로그인해주세요.'};
+  if(admin){
+    await auditOperatorAccess(env.DB,request,'OPERATOR_LOGIN_FAILED','DENIED');
+    return {success:false,code:'ADMIN_LOGIN_REQUIRED',message:'관리자 계정은 운영센터의 관리자 아이디·비밀번호·시크릿 코드로 로그인해주세요.'};
+  }
   const primary = admin || bestOperatorRow_(list);
   const highest = bestOperatorRow_(list);
   const primaryType = admin ? 'ADMIN' : normalizeAccountType_(highest && highest.account_type, highest && highest.role);
@@ -1436,6 +1469,8 @@ function readOperationalCookie_(request,name='__Host-kcl_session'){
 }
 function operationalSessionCookie_(token,maxAge=21600,name='__Host-kcl_session'){return name+'='+token+'; Path=/; Max-Age='+maxAge+'; Secure; HttpOnly; SameSite=Strict';}
 function mfaMaster_(env){const value=safeStr(env.KCL_SECURITY_MASTER_SECRET||env.KCL_LOGIN_SECURITY_PEPPER);return new TextEncoder().encode(value).length>=32?value:'';}
+function mfaEnrollmentOpen_(env){return env.KCL_OPERATOR_MFA_ENROLLMENT==='enabled';}
+function mfaEnrollmentClosed_(){return {success:false,code:'MFA_ENROLLMENT_DISABLED',message:'운영 계정의 새 2단계 인증 등록은 종료되었습니다.'};}
 async function mfaPrincipal_(actor){return sha256Hex_('KCL operator v1\0'+normalizePersonName_(actor?.name||actor?.judgeName)+'\0'+normalizePhone(actor?.phone));}
 async function mfaCredential_(env,actor){
   const ids=[...new Set((actor?.operatorRows||[]).map(row=>Number(row.rowIndex)).filter(id=>Number.isSafeInteger(id)&&id>0))];
@@ -1452,7 +1487,7 @@ async function mfaCredential_(env,actor){
   return {principal,key,raw:row?row.setting_value:null,record,operatorIds:ids};
 }
 async function mfaFailure_(env,principal,request,message='인증번호 또는 복구 코드를 확인해주세요.'){
-  await logSecurityEvent_(env,'MFA_VERIFICATION_FAILED','',principal,'DENIED','2단계 인증 확인 실패');
+  await auditOperatorAccess(env.DB,request,'MFA_VERIFICATION_FAILED','DENIED');
   return {success:false,code:'MFA_VERIFICATION_FAILED',message};
 }
 async function mfaAttemptAllowed_(env,principal,request){
@@ -1496,13 +1531,15 @@ async function finishFirstFactorLogin_(env,actor,request){
     }
     actor.judgeToken=await issueSession(env,'judge',actor,21600);
   }
+  await auditOperatorAccess(env.DB,request,hasAdmin(actor)?'ADMIN_LOGIN_SUCCESS':'OPERATOR_LOGIN_SUCCESS','SUCCESS',actor.name);
   return actor;
 }
 async function getAccountSecurityStatus_(env,actorArg){
   const actor=await getActor(env,actorArg);
   if(!actor||actor._paperEntry)return {success:false,message:'운영 계정으로 다시 로그인해주세요.'};
   const credential=await mfaCredential_(env,actor);
-  return {success:true,configured:mfaSmsReady_(env),smsReady:mfaSmsReady_(env),method:credential.record?.enabled?(credential.record.method||'totp'):'sms',maskedPhone:maskPhone_(credential.record?.smsPhone||actor.phone),enabled:!!credential.record?.enabled,enabledAt:credential.record?.enabledAt||'',recoveryCodesRemaining:credential.record?.enabled?credential.record.recoveryHashes.length:0,isAdmin:hasAdmin(actor),reauthenticationRequired:!await mfaRecentFirstFactor_(env,actor),actor};
+  const enrollmentOpen=mfaEnrollmentOpen_(env);
+  return {success:true,enrollmentOpen,configured:mfaSmsReady_(env),smsReady:mfaSmsReady_(env),method:credential.record?.enabled?(credential.record.method||'totp'):'sms',maskedPhone:maskPhone_(credential.record?.smsPhone||actor.phone),enabled:!!credential.record?.enabled,enabledAt:credential.record?.enabledAt||'',recoveryCodesRemaining:credential.record?.enabled?credential.record.recoveryHashes.length:0,isAdmin:hasAdmin(actor),reauthenticationRequired:enrollmentOpen&&!await mfaRecentFirstFactor_(env,actor),actor};
 }
 async function mfaRecentFirstFactor_(env,actor){
   const session=await env.DB.prepare("SELECT payload_json,created_at FROM sessions WHERE token=? AND kind IN ('judge','admin') AND expires_at>?").bind(actor.judgeToken,nowIso()).first();
@@ -1518,6 +1555,7 @@ async function mfaVerifyFirstFactor_(env,actor,input,request){
   return checked?.success&&await mfaPrincipal_(checked)===await mfaPrincipal_(actor);
 }
 async function beginMfaEnrollment_(env,input,actorArg,request){
+  if(!mfaEnrollmentOpen_(env))return mfaEnrollmentClosed_();
   if(env.KCL_ENABLE_AUTHENTICATOR_ENROLLMENT!=='true')return {success:false,message:'새 2단계 인증 등록은 휴대폰 문자인증을 사용해주세요.'};
   const actor=await getActor(env,actorArg);
   if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 로그인해주세요.'};
@@ -1543,6 +1581,7 @@ async function mfaCreateSmsProof_(env,actor,request){
   return {success:true,proof};
 }
 async function beginSmsMfaEnrollment_(env,input,actorArg,request){
+  if(!mfaEnrollmentOpen_(env))return mfaEnrollmentClosed_();
   const actor=await getActor(env,actorArg);if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 로그인해주세요.'};
   const credential=await mfaCredential_(env,actor);
   if(credential.record?.enabled)return {success:false,message:'이미 2단계 인증을 사용 중입니다. 변경이 필요하면 현재 인증으로 확인 후 해제해주세요.'};
@@ -1553,6 +1592,7 @@ async function beginSmsMfaEnrollment_(env,input,actorArg,request){
   return {success:true,challengeToken:challenge,maskedPhone:maskPhone_(actor.phone),expiresIn:300,message:'등록된 휴대폰으로 인증번호를 보냈습니다.'};
 }
 async function completeSmsMfaEnrollment_(env,input,actorArg,request){
+  if(!mfaEnrollmentOpen_(env))return mfaEnrollmentClosed_();
   const actor=await getActor(env,actorArg);if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 다시 로그인해주세요.'};
   const credential=await mfaCredential_(env,actor);
   if(!await mfaAttemptAllowed_(env,credential.principal,request))return {success:false,message:'인증 시도가 많습니다. 잠시 후 다시 시도해주세요.'};
@@ -1635,6 +1675,7 @@ async function mfaCommit_(env,{credential,record,actor,pending=null,baseToken=''
   return {success:true,actor:{...payload,judgeToken:token}};
 }
 async function completeMfaEnrollment_(env,input,actorArg,request){
+  if(!mfaEnrollmentOpen_(env))return mfaEnrollmentClosed_();
   const actor=await getActor(env,actorArg);
   if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 다시 로그인해주세요.'};
   const credential=await mfaCredential_(env,actor);
@@ -1662,7 +1703,7 @@ async function verifyMfaLogin_(env,input,request){
   if(!factor.ok)return mfaFailure_(env,credential.principal,request,factor.setupRequired?'인증 앱 설정 키 확인이 필요합니다. 복구 코드를 사용하거나 운영 책임자에게 문의해주세요.':undefined);
   const result=await mfaCommit_(env,{credential,record:factor.record,actor,pending:{token,kind:MFA_LOGIN_KIND_,raw:row.payload_json}});
   if(!result.success)return result;
-  await logSecurityEvent_(env,factor.usedRecovery?'MFA_RECOVERY_LOGIN':'MFA_LOGIN_SUCCESS',actor.name,credential.principal,'SUCCESS','2단계 인증 로그인 완료');
+  await auditOperatorAccess(env.DB,request,factor.usedRecovery?'MFA_RECOVERY_LOGIN':'MFA_LOGIN_SUCCESS','SUCCESS',actor.name);
   return result.actor;
 }
 async function changeMfaSettings_(env,input,actorArg,disable,request){
@@ -1684,13 +1725,23 @@ async function changeMfaSettings_(env,input,actorArg,disable,request){
   const result=await mfaCommit_(env,{credential,record,actor,baseToken:actor.judgeToken,pending:smsPending});
   if(!result.success)return result;
   await logSecurityEvent_(env,disable?'MFA_DISABLED':'MFA_RECOVERY_ROTATED',actor.name,credential.principal,'SUCCESS',disable?'개인 인증 앱 해제 · 이전 세션 만료':'복구 코드 교체 · 이전 코드와 세션 만료');
-  return {...result,...(recovery?{recoveryCodes:recovery.codes}:{}),message:disable?'2단계 인증을 해제했습니다. 새 장치의 인증 앱을 다시 등록할 수 있습니다.':'복구 코드를 새로 발급했습니다. 이전 복구 코드는 더 이상 사용할 수 없습니다.'};
+  return {...result,...(recovery?{recoveryCodes:recovery.codes}:{}),message:disable?'2단계 인증을 해제했습니다.':'복구 코드를 새로 발급했습니다. 이전 복구 코드는 더 이상 사용할 수 없습니다.'};
 }
-async function getAccountSecurityEvents_(env,actorArg){
+async function getAccountSecurityEvents_(env,actorArg,request){
   const actor=await getActor(env,actorArg);
-  if(!hasAdmin(actor))return {success:false,message:'보안 활동은 전체 관리자만 조회할 수 있습니다.'};
-  const rows=await env.DB.prepare("SELECT action,status,COUNT(*) AS count,MIN(created_at) AS firstAt,MAX(created_at) AS lastAt FROM security_events WHERE (action LIKE 'MFA_%' OR action LIKE 'ADMIN_LOGIN_%' OR action LIKE 'ADMIN_ALL_BACKUP_%') AND created_at>? GROUP BY action,status,CAST(strftime('%s',created_at) AS INTEGER)/900 ORDER BY lastAt DESC LIMIT 60").bind(new Date(Date.now()-7*86400000).toISOString()).all();
-  return {success:true,events:rows.results||[]};
+  if(!hasAdmin(actor)||actor._paperEntry){
+    await auditOperatorAccess(env.DB,request,'SECURITY_ACCESS_DENIED','DENIED','',{sample:true});
+    return {success:false,message:'보안 기록은 총관리자만 조회할 수 있습니다.'};
+  }
+  return readOperatorSecurity(env.DB,request);
+}
+async function changeOperatorIpBlock_(env,input,actorArg,request,remove){
+  const actor=await getActor(env,actorArg);
+  if(!hasAdmin(actor)||actor._paperEntry){
+    await auditOperatorAccess(env.DB,request,'SECURITY_ACCESS_DENIED','DENIED','',{sample:true});
+    return {success:false,message:'접속 차단은 총관리자만 관리할 수 있습니다.'};
+  }
+  return changeOperatorIpBlock(env.DB,request,actor,input,remove);
 }
 async function hydrateActorFromOperators_(env, actor) {
   if (!actor) return null;

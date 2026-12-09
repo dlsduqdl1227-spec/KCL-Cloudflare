@@ -31,7 +31,7 @@ function functionSource(source, name) {
 
 // 한 페이지에서 선수·심사위원·관리자를 명확히 분리한다.
 assert.match(registry, /id="tabbtn-players"[^>]*>선수·일정</);
-assert.match(registry, /id="tabbtn-operators"[^>]*>심사위원</);
+assert.match(registry, /id="tabbtn-operators"[^>]*>심사·운영</);
 assert.match(registry, /id="tabbtn-admins"[^>]*>관리자</);
 assert.match(registry, /id="tab-admins"/);
 assert.match(functionSource(registry, "switchRegistryTab"), /\['players','operators','admins'\]/);

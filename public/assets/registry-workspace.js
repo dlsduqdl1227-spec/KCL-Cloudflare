@@ -44,18 +44,17 @@
  window.rpc=function(action,args,ok,fail){return originalRpc(action,args,function(res){if(ok)ok(res);if(res&&res.success&&['upsertParticipant','upsertOperatorAccount'].includes(action)&&!editor.open){feedback.textContent=res.message||'저장했습니다.';feedback.className='workspace-feedback success';}},fail);};
  var feedback=el('div','','workspace-feedback');feedback.id='registry-workspace-feedback';feedback.setAttribute('role','status');main.prepend(feedback);
  var tabs=document.querySelector('#main>.tabs');tabs.classList.add('workspace-tabs');context.after(tabs);
- var utilities=el('div','','workspace-utilities'),importCard=document.getElementById('allUploadCard'),danger=context.querySelector('.danger-panel');
- utilities.appendChild(button('엑셀 등록·백업',function(){openUtility(importCard,'엑셀 등록·백업');}));utilities.appendChild(button('데이터 관리',function(){openUtility(danger,'데이터 관리 · 삭제 주의');}));
- context.appendChild(utilities);
+ var utilities=document.getElementById('registry-utilities'),importCard=document.getElementById('allUploadCard'),danger=context.querySelector('.danger-panel');
+ var importButton=button('엑셀 등록·백업',function(){openUtility(importCard,'엑셀 등록·백업');}),dataButton=button('데이터 관리',function(){openUtility(danger,'데이터 관리 · 삭제 주의');});
+ utilities.append(importButton,dataButton);
  [importCard,danger].forEach(function(card){utilityBody.appendChild(card);card.hidden=true;});
  function openUtility(card,title){[importCard,danger].forEach(function(item){item.hidden=item!==card;});card.open=true;document.getElementById('registry-utility-dialog-title').textContent=title;utility.showModal();}
  var globalContext=el('div','전체 대회 공통 관리자 계정입니다.','workspace-global-context');globalContext.hidden=true;context.appendChild(globalContext);
- var guidance=el('p','명단을 체크하면 선택한 사람만 함께 수정하거나 삭제할 수 있습니다.','workspace-list-guidance');tabs.after(guidance);
  function update(){
   var tab=currentRegistryTab||'players',isGlobal=tab==='admins',cfg=configs.find(function(item){return item.code===selectedCompetitionCode_();});
-  context.querySelector('.control-grid').hidden=isGlobal;context.querySelector('.section-title').hidden=isGlobal;utilities.hidden=isGlobal;globalContext.hidden=!isGlobal;
+  context.querySelector('.registry-competition').hidden=isGlobal;importButton.hidden=isGlobal;dataButton.hidden=isGlobal;globalContext.hidden=!isGlobal;
   if(cfg){document.getElementById('mainStatus').textContent=(cfg.currentRound||'')+' · '+(cfg.isActive?'대회 오픈':'대회 닫힘');}
-  [['players','선수·팀','participants'],['operators','심사위원','operators'],['admins','관리자','admins']].forEach(function(item){var tabButton=document.getElementById('tabbtn-'+item[0]);tabButton.textContent=item[1];var badge=el('span',counts[item[2]]==null?'—':String(counts[item[2]]),'workspace-tab-count');tabButton.appendChild(badge);tabButton.tabIndex=tab===item[0]?0:-1;});
+  [['players','선수·팀','participants'],['operators','심사·운영','operators'],['admins','관리자','admins']].forEach(function(item){var tabButton=document.getElementById('tabbtn-'+item[0]);tabButton.textContent=item[1];var badge=el('span',counts[item[2]]==null?'—':String(counts[item[2]]),'workspace-tab-count');tabButton.appendChild(badge);tabButton.tabIndex=tab===item[0]?0:-1;});
   document.body.dataset.registryTab=tab;
  }
  for(const name of ['switchRegistryTab','updateMainStatus']){var original=window[name];window[name]=(function(fn,isTab){return function(){var previous=currentRegistryTab,result=fn.apply(this,arguments);if(isTab&&previous!==currentRegistryTab)feedback.textContent='';update();return result;};})(original,name==='switchRegistryTab');}

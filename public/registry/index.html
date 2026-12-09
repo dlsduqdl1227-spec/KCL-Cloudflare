@@ -73,14 +73,11 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
 <link rel="stylesheet" href="/assets/registry-bulk.css?v=271">
 <script defer src="/assets/registry-rounds.js?v=282"></script>
-<script defer src="/assets/registry-bulk.js?v=277"></script>
-<link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
-<link rel="stylesheet" href="/assets/admin-appearance.css?v=278">
-<script defer src="/assets/registry-workspace.js?v=276b"></script>
-<link rel="stylesheet" href="/assets/kcl-appearance.css?v=278">
-<link rel="stylesheet" href="/assets/kcl-refinement.css?v=280">
+<script defer src="/assets/registry-bulk.js?v=323"></script>
+<script defer src="/assets/registry-workspace.js?v=323"></script>
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=322">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
+<link rel="stylesheet" href="/assets/registry-layout.css?v=323">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
 </head>
 <body class="registry-workspace">
@@ -88,11 +85,11 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
   <a class="kcl-site-brand" href="/"><span class="kcl-site-mark" aria-hidden="true">KCL</span>코리아커피리그</a>
   <nav class="kcl-site-menu" aria-label="운영센터 이동"><a href="/admin/">운영센터</a><a href="/assessment/?admin=1">대회 운영</a><a href="/debriefing/?from=admin&amp;preview=1">디브리핑</a></nav>
 </div></header>
-<div class="wrap">
+<main class="wrap">
   <div class="top">
     <div>
       <h1 class="brand">등록·데이터 관리</h1>
-      <div class="sub">대회를 선택한 뒤 참가자와 심사위원을 관리하세요.</div>
+      <p class="sub">대회별 선수 명단과 심사 권한을 관리합니다.</p>
     </div>
   </div>
 
@@ -108,18 +105,13 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
   </div>
 
   <div id="main" class="hidden">
-    <a class="kcl-security-link" href="/security/">내 계정 보안 · 문자 인증</a>
     <div class="card compact-card" id="registry-context">
-      <div class="section-title">
-        <div>
-          <div class="label">대회 선택</div>
-          <div class="hint">아래에서 선택한 대회의 명단만 표시합니다.</div>
-        </div>
-        <div class="status" id="mainStatus"></div>
+      <div class="registry-competition">
+        <div class="registry-competition-label"><label for="comp">대회 선택</label><div class="status" id="mainStatus" role="status"></div></div>
+        <select id="comp" onchange="onCompChange()" aria-describedby="mainStatus"></select>
       </div>
-      <div class="control-grid">
-        <select id="comp" onchange="onCompChange()" aria-label="대회 선택"></select>
-        <button class="btn secondary" onclick="reloadCurrentTab()">현재 탭 새로고침</button>
+      <div class="workspace-utilities" id="registry-utilities">
+        <button type="button" class="btn secondary" onclick="reloadCurrentTab()">새로고침</button>
       </div>
       <details class="danger-panel">
         <summary>데이터 초기화</summary>
@@ -165,11 +157,11 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 
     <div class="tabs" role="tablist" aria-label="등록·권한 구분">
       <button type="button" role="tab" aria-selected="true" aria-controls="tab-players" class="tab-btn active" id="tabbtn-players" onclick="switchRegistryTab('players')">선수·일정</button>
-      <button type="button" role="tab" aria-selected="false" aria-controls="tab-operators" class="tab-btn" id="tabbtn-operators" onclick="switchRegistryTab('operators')">심사위원</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="tab-operators" class="tab-btn" id="tabbtn-operators" onclick="switchRegistryTab('operators')">심사·운영</button>
       <button type="button" role="tab" aria-selected="false" aria-controls="tab-admins" class="tab-btn" id="tabbtn-admins" onclick="switchRegistryTab('admins')">관리자</button>
     </div>
 
-    <section id="tab-players" class="tab-section active">
+    <section id="tab-players" class="tab-section active" role="tabpanel" aria-labelledby="tabbtn-players">
       <textarea id="participantsCsv" class="hidden" aria-hidden="true"></textarea>
       <div class="msg hidden" id="partMsg"></div>
 
@@ -234,14 +226,13 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
         <div class="section-title">
           <div><div class="label">등록된 선수·팀</div><div class="status" id="partCount"></div></div>
           <div class="participant-list-controls">
-            <select id="participantSortMode" class="participant-sort-select" aria-label="선수 목록 정렬 기준" onchange="applyParticipantSort_()">
+            <label class="participant-sort-field"><span>정렬</span><select id="participantSortMode" class="participant-sort-select" aria-label="선수 목록 정렬 기준" onchange="applyParticipantSort_()">
               <option value="number-asc">참가번호 낮은 순</option>
               <option value="number-desc">참가번호 높은 순</option>
               <option value="schedule">예선 일정 순</option>
               <option value="name">선수명 가나다 순</option>
               <option value="registered">등록 순</option>
-            </select>
-            <button type="button" class="btn secondary small" onclick="applyParticipantSort_()">순서 정렬</button>
+            </select></label>
             <label class="operator-select-all"><input id="participantSelectAll" type="checkbox" onchange="toggleAllVisibleParticipants_(this.checked)">전체 선택</label>
           </div>
         </div>
@@ -269,7 +260,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
       </div>
     </section>
 
-    <section id="tab-operators" class="tab-section">
+    <section id="tab-operators" class="tab-section" role="tabpanel" aria-labelledby="tabbtn-operators">
       <textarea id="operatorsCsv" class="hidden" aria-hidden="true"></textarea>
       <div class="msg hidden" id="opMsg"></div>
 
@@ -309,7 +300,6 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
             <div class="label">등록된 심사위원·운영진</div>
             <div class="status" id="operatorCount"></div>
           </div>
-          <button class="btn secondary small" onclick="loadOperators()">권한 목록 새로고침</button>
         </div>
         <div class="bulk-date-tools">
           <label class="operator-select-all"><input id="operatorSelectAll" type="checkbox" onchange="toggleAllVisibleOperators_(this.checked)">현재 목록 전체 선택</label>
@@ -324,7 +314,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
       </div>
     </section>
 
-    <section id="tab-admins" class="tab-section">
+    <section id="tab-admins" class="tab-section" role="tabpanel" aria-labelledby="tabbtn-admins">
       <div class="card">
         <div class="section-title"><div><div class="label" id="adminFormLabel">관리자 계정 관리</div><div class="hint">관리자는 모든 대회의 팀장·헤드·운영 기능을 사용할 수 있습니다. 일정이나 평가팀은 지정하지 않습니다.</div></div></div>
         <div class="admin-form-simple">
@@ -337,12 +327,12 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
         <div class="msg" id="adminManualMsg"></div>
       </div>
       <div class="card">
-        <div class="section-title"><div><div class="label">등록된 관리자</div><div class="status" id="adminCount"></div></div><button class="btn secondary small" onclick="loadOperators()">관리자 목록 새로고침</button></div>
+        <div class="section-title"><div><div class="label">등록된 관리자</div><div class="status" id="adminCount"></div></div></div>
         <div class="admin-table-wrap"><table class="table admin-table" id="adminTable"></table></div>
       </div>
     </section>
   </div>
-</div>
+</main>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
 <script src="/assets/account-security.js?v=321"></script>
