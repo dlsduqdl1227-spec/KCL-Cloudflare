@@ -1,3 +1,5 @@
+import {randomBase32,matchTotp,encryptTotpSecret,decryptTotpSecret,recoveryDigest,generateRecoveryCodes} from '../../lib/totp.mjs';
+
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
   KBC: 'Korea Barista Championship',
@@ -134,7 +136,8 @@ function actorCanSeeParticipantIdentity_(actor, code) {
 
 
 export async function onRequestPost(context) {
-  const { request, env } = context;
+  const { request } = context;
+  const env = {...context.env,__kclCookieSession:readOperationalCookie_(request)};
   try {
     if (!isTrustedOrigin_(request)) {
       return json({ success: false, message: '허용되지 않은 요청 출처입니다.' }, 403, request);
@@ -148,7 +151,12 @@ export async function onRequestPost(context) {
     try { body = await request.json(); }
     catch { return json({ success: false, message: '요청 형식이 올바르지 않습니다.' }, 400, request); }
     const action = String(body.action || body.method || '').trim();
-    const args = Array.isArray(body.args) ? body.args : [];
+    const args = (Array.isArray(body.args) ? body.args : []).map(arg=>{
+      if(!arg||typeof arg!=='object'||Array.isArray(arg)||!env.__kclCookieSession)return arg;
+      const copy={...arg};
+      for(const key of ['judgeToken','actorToken','operatorToken','adminToken','sessionToken'])if(copy[key]==='cookie')copy[key]=env.__kclCookieSession;
+      return copy;
+    });
     if (!action) return json({ success: false, message: 'action이 없습니다.' }, 400, request);
 
     const ip = clientIp_(request);
@@ -163,7 +171,10 @@ export async function onRequestPost(context) {
     if (!generalLimit.ok) return json({ success: false, message: '요청이 너무 많습니다. 잠시 후 다시 시도해주세요.' }, 429, request);
 
     const result = await dispatch(action, args, env, request);
-    return json(result, 200, request);
+    const response=json(result,200,request,new Set([env.__kclCookieSession,env.__kclSetSession].filter(Boolean)));
+    if(env.__kclSetSession)response.headers.set('Set-Cookie',operationalSessionCookie_(env.__kclSetSession));
+    if(env.__kclClearSession)response.headers.set('Set-Cookie',operationalSessionCookie_('',0));
+    return response;
   } catch (err) {
     try { console.error('KCL_RPC_ERROR', err && err.stack ? err.stack : err); } catch (_) {}
     return json({ success: false, message: '서버 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.' }, 500, request);
@@ -176,8 +187,8 @@ export async function onRequestOptions(context) {
   return new Response(null, { status: 204, headers: corsHeaders_(request) });
 }
 
-function json(data, status = 200, request = null) {
-  return new Response(JSON.stringify(data || {}), {
+function json(data, status = 200, request = null, hiddenTokens = null) {
+  return new Response(JSON.stringify(data || {},hiddenTokens?(key,value)=>typeof value==='string'&&hiddenTokens.has(value)?'cookie':value:undefined), {
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders_(request), ...securityHeaders_() }
   });
@@ -207,8 +218,8 @@ function isTrustedOrigin_(request) {
   try {
     const reqUrl = new URL(request.url);
     const originUrl = new URL(origin);
-    if (originUrl.hostname === reqUrl.hostname) return true;
-    if (['localhost','127.0.0.1'].includes(originUrl.hostname)) return true;
+    if (originUrl.origin === reqUrl.origin) return true;
+    if (['localhost','127.0.0.1'].includes(originUrl.hostname)&&['localhost','127.0.0.1'].includes(reqUrl.hostname)) return true;
   } catch (_) {}
   return false;
 }
@@ -626,6 +637,14 @@ async function dispatch(action, args, env, request) {
     getKcrStationEvaluationState: () => getKcrStationEvaluationState(env, args[0]),
     judgeLogin: () => judgeLogin(env, args[0], args[1], args[2], request),
     adminLogin: () => adminLogin(env, args[0], args[1], args[2], request),
+    getAccountSecurityStatus: () => getAccountSecurityStatus_(env,args[0]),
+    beginMfaEnrollment: () => beginMfaEnrollment_(env,args[0],args[1],request),
+    completeMfaEnrollment: () => completeMfaEnrollment_(env,args[0],args[1],request),
+    cancelMfaEnrollment: () => cancelMfaEnrollment_(env,args[0],args[1]),
+    verifyMfaLogin: () => verifyMfaLogin_(env,args[0],request),
+    changeMfaRecoveryCodes: () => changeMfaSettings_(env,args[0],args[1],false,request),
+    disableAccountMfa: () => changeMfaSettings_(env,args[0],args[1],true,request),
+    getAccountSecurityEvents: () => getAccountSecurityEvents_(env,args[0]),
     getLoginSecurityStatus: () => getLoginSecurityStatus(env, args[0]),
     setLoginSecurityCode: () => setLoginSecurityCode(env, args[0], args[1]),
     deleteLoginSecurityCode: () => deleteLoginSecurityCode(env, args[0]),
@@ -696,6 +715,10 @@ async function dispatch(action, args, env, request) {
     getDebriefPhase: () => getDebriefPhase(env, args[0], args[1]),
     getFinalReport: () => getFinalReport(env, args[0], args[1], args[2], args[3]),
     getScoreBackupReport: () => getScoreBackupReport(env, args[0], args[1]),
+    beginAllCompetitionBackup: () => beginAllCompetitionBackup_(env,args[0],request),
+    getAllCompetitionBackupPage: () => getAllCompetitionBackupPage_(env,args[0],args[1]),
+    finishAllCompetitionBackup: () => finishAllCompetitionBackup_(env,args[0],args[1]),
+    cancelAllCompetitionBackup: () => cancelAllCompetitionBackup_(env,args[0],args[1]),
     sendOTP: () => sendOTP(env, args[0], args[1], args[2], request, args[3]),
     verifyOTP: () => verifyOTP(env, args[0], args[1], args[2], args[3], request, args[4]),
     sendTestSMS: () => sendTestSMS(env, args[0], args[1], request),
@@ -1138,11 +1161,10 @@ async function buildActorFromOperatorIdentity_(env, name, phone) {
   const hydrated = await hydrateActorFromOperators_(env, { name, judgeName: name, phone });
   if (!hydrated || !hasAdmin(hydrated)) return null;
   hydrated.success = true;
-  hydrated.judgeToken = await issueSession(env, 'judge', hydrated, 21600);
   return hydrated;
 }
 
-async function adminLogin(env, adminId, password, secretCode, request = null) {
+async function adminLogin(env, adminId, password, secretCode, request = null, verificationOnly = false) {
   adminId = safeStr(adminId);
   password = safeStr(password);
   secretCode = safeStr(secretCode);
@@ -1150,15 +1172,15 @@ async function adminLogin(env, adminId, password, secretCode, request = null) {
   if (!password) return { success: false, message: '비밀번호를 입력해주세요.' };
   if (!secretCode) return { success: false, message: '시크릿 코드를 입력해주세요.' };
 
+  const idKey = await sha256Hex_(adminId.toLowerCase());
+  const idLimit = await authRateLimit_(env, 'admin-login-id:' + idKey, 15, 10 * 60);
+  const ipLimit = await authRateLimit_(env, 'admin-login-ip:' + await sha256Hex_(clientIp_(request) || 'unknown'), 60, 10 * 60);
+  if (!idLimit.ok || !ipLimit.ok) return { success: false, message: '관리자 로그인 시도가 많습니다. 잠시 후 다시 시도해주세요.' };
   const requiredSecretCode = safeStr(env.KCL_ADMIN_SECRET_CODE || env.ADMIN_SECRET_CODE || '5061');
   if (!timingSafeEqual_(secretCode, requiredSecretCode)) {
-    return { success: false, message: '시크릿 코드가 올바르지 않습니다.' };
+    await logSecurityEvent_(env,'ADMIN_LOGIN_FAILED','',idKey,'DENIED','관리자 인증 실패');
+    return { success: false, message: '아이디 또는 인증 정보가 올바르지 않습니다.' };
   }
-
-  const idKey = await sha256Hex_(adminId.toLowerCase());
-  const idLimit = await rateLimit_(env, 'admin-login-id:' + idKey, 15, 10 * 60);
-  const ipLimit = await rateLimit_(env, 'admin-login-ip:' + await sha256Hex_(clientIp_(request) || 'unknown'), 60, 10 * 60);
-  if (!idLimit.ok || !ipLimit.ok) return { success: false, message: '관리자 로그인 시도가 많습니다. 잠시 후 다시 시도해주세요.' };
 
   const configuredPassword = safeStr(env.KCL_ADMIN_PASSWORD || env.KCL_ADMIN_PIN || env.ADMIN_PASSWORD || '');
   const idPhone = normalizePhone(adminId);
@@ -1178,7 +1200,10 @@ async function adminLogin(env, adminId, password, secretCode, request = null) {
     const list = operatorRowsForLogin_(rows.results || [], row.name, row.phone);
     if (list.some(r => operatorIsAdminRow_(r))) adminCandidates.push({ name: row.name, phone: normalizePhone(row.phone) });
   }
-  if (!adminCandidates.length) return { success: false, message: '아이디 또는 비밀번호가 올바르지 않습니다.' };
+  if (!adminCandidates.length) {
+    await logSecurityEvent_(env,'ADMIN_LOGIN_FAILED','',idKey,'DENIED','관리자 인증 실패');
+    return { success: false, message: '아이디 또는 비밀번호가 올바르지 않습니다.' };
+  }
 
   let matched = null;
   for (const c of adminCandidates) {
@@ -1191,11 +1216,14 @@ async function adminLogin(env, adminId, password, secretCode, request = null) {
       if (normalizePhone(password) === c.phone) { matched = c; break; }
     }
   }
-  if (!matched) return { success: false, message: '아이디 또는 비밀번호가 올바르지 않습니다.' };
+  if (!matched) {
+    await logSecurityEvent_(env,'ADMIN_LOGIN_FAILED','',idKey,'DENIED','관리자 인증 실패');
+    return { success: false, message: '아이디 또는 비밀번호가 올바르지 않습니다.' };
+  }
   const actor = await buildActorFromOperatorIdentity_(env, matched.name, matched.phone);
   if (!actor) return { success: false, message: '전체 관리자 권한이 확인되지 않았습니다.' };
   actor.authMode = configuredPassword ? 'admin-password+secret' : 'compat-phone-password+secret';
-  return actor;
+  return verificationOnly ? actor : finishFirstFactorLogin_(env,actor,request);
 }
 
 function loginSecurityCodeValid_(code) {
@@ -1285,12 +1313,12 @@ async function deleteLoginSecurityCode(env, actorArg) {
   return { success:true, enabled:false, message:previous.enabled ? '전체 로그인 보안번호를 삭제했습니다.' : '설정된 로그인 보안번호가 없습니다.' };
 }
 
-async function judgeLogin(env, name, phone, securityCode = '', request = null) {
+async function judgeLogin(env, name, phone, securityCode = '', request = null, verificationOnly = false) {
   name = safeStr(name); phone = normalizePhone(phone);
   if (!name) return { success: false, message: '이름을 입력해주세요.' };
   if (!phone) return { success: false, message: '연락처를 입력해주세요.' };
-  const phoneLimit = await rateLimit_(env, 'login-phone:' + await sha256Hex_(phone), 20, 10 * 60);
-  const ipLimit = await rateLimit_(env, 'login-ip:' + await sha256Hex_(clientIp_(request) || 'unknown'), 80, 10 * 60);
+  const phoneLimit = await authRateLimit_(env, 'login-phone:' + await sha256Hex_(phone), 20, 10 * 60);
+  const ipLimit = await authRateLimit_(env, 'login-ip:' + await sha256Hex_(clientIp_(request) || 'unknown'), 80, 10 * 60);
   if (!phoneLimit.ok || !ipLimit.ok) return { success: false, message: '로그인 시도가 많습니다. 잠시 후 다시 시도해주세요.' };
   const securityCheck = await verifyLoginSecurityCode_(env, securityCode);
   if (!securityCheck.success) {
@@ -1309,6 +1337,7 @@ async function judgeLogin(env, name, phone, securityCode = '', request = null) {
   }
 
   const admin = list.find(x => operatorIsAdminRow_(x));
+  if(admin)return {success:false,code:'ADMIN_LOGIN_REQUIRED',message:'관리자 계정은 운영센터의 관리자 아이디·비밀번호·시크릿 코드로 로그인해주세요.'};
   const primary = admin || bestOperatorRow_(list);
   const highest = bestOperatorRow_(list);
   const primaryType = admin ? 'ADMIN' : normalizeAccountType_(highest && highest.account_type, highest && highest.role);
@@ -1363,8 +1392,8 @@ async function judgeLogin(env, name, phone, securityCode = '', request = null) {
       effectiveDate: normalizeEffectiveDate_(r.effective_date || r.effectiveDate)
     }))
   };
-  result.judgeToken = await issueSession(env, 'judge', result, 21600);
-  return result;
+  result.authMode='judge-registration';
+  return verificationOnly ? result : finishFirstFactorLogin_(env,result,request);
 }
 async function issueSession(env, kind, payload, seconds) {
   const token = uuid();
@@ -1378,11 +1407,196 @@ async function issueSession(env, kind, payload, seconds) {
     .bind(token, kind, JSON.stringify(payload), expires, nowIso()).run();
   return token;
 }
+
+const MFA_SETTING_PREFIX_='security.mfa.v1:';
+const MFA_LOGIN_KIND_='MFA_LOGIN_V1';
+const MFA_ENROLL_KIND_='MFA_ENROLL_V1';
+function readOperationalCookie_(request){
+  const match=String(request?.headers.get('Cookie')||'').match(/(?:^|;\s*)__Host-kcl_session=([a-f0-9]{32})(?:;|$)/);
+  return match?match[1]:'';
+}
+function operationalSessionCookie_(token,maxAge=21600){return '__Host-kcl_session='+token+'; Path=/; Max-Age='+maxAge+'; Secure; HttpOnly; SameSite=Strict';}
+function mfaMaster_(env){const value=safeStr(env.KCL_SECURITY_MASTER_SECRET||env.KCL_LOGIN_SECURITY_PEPPER);return new TextEncoder().encode(value).length>=32?value:'';}
+async function mfaPrincipal_(actor){return sha256Hex_('KCL operator v1\0'+normalizePersonName_(actor?.name||actor?.judgeName)+'\0'+normalizePhone(actor?.phone));}
+async function mfaCredential_(env,actor){
+  const ids=[...new Set((actor?.operatorRows||[]).map(row=>Number(row.rowIndex)).filter(id=>Number.isSafeInteger(id)&&id>0))];
+  const derived=await mfaPrincipal_(actor),derivedKey=MFA_SETTING_PREFIX_+derived,keys=[derivedKey,...ids.map(id=>'security.mfa.operator.v1:'+id)];
+  // One indexed read in the usual case, including accounts not using MFA.
+  const settings=(await env.DB.prepare('SELECT setting_key,setting_value FROM system_settings WHERE setting_key IN ('+keys.map(()=>'?').join(',')+')').bind(...keys).all()).results||[];
+  const aliases=settings.filter(row=>row.setting_key!==derivedKey);
+  const principals=[...new Set(aliases.map(row=>parseJson(row.setting_value,null)?.principal))];
+  if(principals.some(value=>!/^[a-f0-9]{64}$/.test(value||''))||principals.length>1)throw new Error('MFA_ACCOUNT_LINK_CONFLICT');
+  const principal=principals[0]||derived,key=MFA_SETTING_PREFIX_+principal;
+  const row=key===derivedKey?settings.find(row=>row.setting_key===key):await env.DB.prepare('SELECT setting_value FROM system_settings WHERE setting_key=?').bind(key).first();
+  const record=row?parseJson(row.setting_value,null):null;
+  if(row&&(!record||typeof record.version!=='string'||typeof record.enabled!=='boolean'||(record.enabled&&(!record.secret||!Array.isArray(record.recoveryHashes)))))throw new Error('INVALID_MFA_CREDENTIAL');
+  return {principal,key,raw:row?row.setting_value:null,record,operatorIds:ids};
+}
+async function mfaFailure_(env,principal,request,message='인증번호 또는 복구 코드를 확인해주세요.'){
+  await logSecurityEvent_(env,'MFA_VERIFICATION_FAILED','',principal,'DENIED','2단계 인증 확인 실패');
+  return {success:false,code:'MFA_VERIFICATION_FAILED',message};
+}
+async function mfaAttemptAllowed_(env,principal,request){
+  const [account,ip]=await Promise.all([authRateLimit_(env,'mfa-account:'+principal,12,300),authRateLimit_(env,'mfa-ip:'+await sha256Hex_(clientIp_(request)),60,300)]);
+  return account.ok&&ip.ok;
+}
+async function authRateLimit_(env,key,limit,windowSeconds){
+  const now=nowIso(),resetAt=new Date(Date.now()+windowSeconds*1000).toISOString();
+  // Count attempts atomically across isolates. An unavailable limiter must not
+  // turn a failed authentication check into an unlimited login path.
+  const row=await env.DB.prepare(`INSERT INTO rate_limits(key,count,reset_at,updated_at) VALUES(?,1,?,?)
+    ON CONFLICT(key) DO UPDATE SET
+      count=CASE WHEN rate_limits.reset_at<=excluded.updated_at THEN 1 ELSE rate_limits.count+1 END,
+      reset_at=CASE WHEN rate_limits.reset_at<=excluded.updated_at THEN excluded.reset_at ELSE rate_limits.reset_at END,
+      updated_at=excluded.updated_at RETURNING count,reset_at`).bind(key,resetAt,now).first();
+  if(!row||!Number.isSafeInteger(Number(row.count)))throw new Error('AUTH_LIMIT_UNAVAILABLE');
+  return {ok:Number(row.count)<=limit,resetAt:row.reset_at};
+}
+async function finishFirstFactorLogin_(env,actor,request){
+  const credential=await mfaCredential_(env,actor);
+  if(credential.record?.enabled){
+    const challenge=await issueSession(env,MFA_LOGIN_KIND_,{principal:credential.principal,version:credential.record.version,actor},300);
+    return {success:false,mfaRequired:true,challengeToken:challenge,expiresIn:300,message:'인증 앱의 6자리 번호 또는 일회용 복구 코드로 로그인을 완료해주세요.'};
+  }
+  if(credential.record){actor={...actor,mfaVersion:credential.record.version};env.__kclSetSession=await issueSession(env,'judge',actor,21600);actor.judgeToken=env.__kclSetSession;}
+  else {
+    // A successful account switch must not leave another account's MFA cookie
+    // as the browser's implicit identity. Never revoke unrelated sessions.
+    if(env.__kclCookieSession){
+      await env.DB.prepare("DELETE FROM sessions WHERE token=? AND kind IN ('judge','admin')").bind(env.__kclCookieSession).run();
+      env.__kclClearSession=true;
+    }
+    actor.judgeToken=await issueSession(env,'judge',actor,21600);
+  }
+  return actor;
+}
+async function getAccountSecurityStatus_(env,actorArg){
+  const actor=await getActor(env,actorArg);
+  if(!actor||actor._paperEntry)return {success:false,message:'운영 계정으로 다시 로그인해주세요.'};
+  const credential=await mfaCredential_(env,actor);
+  return {success:true,configured:!!mfaMaster_(env),enabled:!!credential.record?.enabled,enabledAt:credential.record?.enabledAt||'',recoveryCodesRemaining:credential.record?.enabled?credential.record.recoveryHashes.length:0,isAdmin:hasAdmin(actor),reauthenticationRequired:!await mfaRecentFirstFactor_(env,actor),actor};
+}
+async function mfaRecentFirstFactor_(env,actor){
+  const session=await env.DB.prepare("SELECT payload_json,created_at FROM sessions WHERE token=? AND kind IN ('judge','admin') AND expires_at>?").bind(actor.judgeToken,nowIso()).first();
+  const age=Date.now()-Date.parse(session?.created_at||''),payload=parseJson(session?.payload_json,null);
+  return !!payload&&Number.isFinite(age)&&age>=0&&age<=300000&&(hasAdmin(actor)?/^(?:admin-password|compat-phone-password)\+secret$/.test(safeStr(payload.authMode)):payload.authMode==='judge-registration');
+}
+async function mfaVerifyFirstFactor_(env,actor,input,request){
+  input=input&&typeof input==='object'?input:{};
+  if(input.useRecentLogin===true&&await mfaRecentFirstFactor_(env,actor))return true;
+  const checked=hasAdmin(actor)
+    ? await adminLogin(env,actor.phone,input.password,input.secretCode,request,true)
+    : await judgeLogin(env,actor.name,actor.phone,input.securityCode,request,true);
+  return checked?.success&&await mfaPrincipal_(checked)===await mfaPrincipal_(actor);
+}
+async function beginMfaEnrollment_(env,input,actorArg,request){
+  const actor=await getActor(env,actorArg);
+  if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 로그인해주세요.'};
+  if(!mfaMaster_(env))return {success:false,code:'MFA_SETUP_REQUIRED',message:'서버의 2단계 인증 암호화 키 설정이 필요합니다. 현재 로그인은 유지됩니다. 운영 책임자에게 문의해주세요.'};
+  const credential=await mfaCredential_(env,actor);
+  if(credential.record?.enabled)return {success:false,message:'이미 인증 앱이 등록되어 있습니다. 장치 교체는 현재 인증을 확인해 해제한 후 다시 등록해주세요.'};
+  if(!await mfaVerifyFirstFactor_(env,actor,input,request))return {success:false,code:'MFA_REAUTH_REQUIRED',message:'로그인한 지 5분이 지났거나 현재 인증 정보를 확인해야 합니다. 비밀번호·시크릿 코드 또는 운영 보안번호를 한 번만 입력해주세요.'};
+  const secret=randomBase32(),pending={principal:credential.principal,expected:credential.raw,ownerTokenHash:await sha256Hex_(actor.judgeToken),secret:await encryptTotpSecret(mfaMaster_(env),credential.principal,secret)};
+  const challenge=await issueSession(env,MFA_ENROLL_KIND_,pending,300);
+  await logSecurityEvent_(env,'MFA_ENROLLMENT_STARTED',actor.name,credential.principal,'PENDING','개인 인증 앱 등록 시작');
+  return {success:true,challengeToken:challenge,secret,otpauthUri:'otpauth://totp/'+encodeURIComponent('KCL:'+actor.name)+'?secret='+secret+'&issuer=KCL&algorithm=SHA1&digits=6&period=30',expiresIn:300};
+}
+async function cancelMfaEnrollment_(env,input,actorArg){
+  const actor=await getActor(env,actorArg);if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 다시 로그인해주세요.'};
+  const token=safeStr(input?.challengeToken),row=await env.DB.prepare('SELECT payload_json FROM sessions WHERE token=? AND kind=?').bind(token,MFA_ENROLL_KIND_).first(),pending=parseJson(row?.payload_json,null);
+  if(pending&&(pending.principal!==(await mfaCredential_(env,actor)).principal||pending.ownerTokenHash!==await sha256Hex_(actor.judgeToken)))return {success:false,message:'본인의 등록 요청만 취소할 수 있습니다.'};
+  await env.DB.prepare('DELETE FROM sessions WHERE token=? AND kind=?').bind(token,MFA_ENROLL_KIND_).run();return {success:true};
+}
+async function mfaFactorResult_(env,credential,input){
+  const code=safeStr(input?.code);
+  if(input?.useRecovery===true){
+    const hash=await recoveryDigest(credential.principal,credential.record.recoverySalt,code);let index=-1;
+    credential.record.recoveryHashes.forEach((value,i)=>{if(timingSafeEqual_(value,hash))index=i;});
+    if(index<0)return {ok:false};
+    return {ok:true,usedRecovery:true,record:{...credential.record,recoveryHashes:credential.record.recoveryHashes.filter((_,i)=>i!==index)}};
+  }
+  if(!mfaMaster_(env))return {ok:false,setupRequired:true};
+  let secret;try{secret=await decryptTotpSecret(mfaMaster_(env),credential.principal,credential.record.secret);}catch{return {ok:false,setupRequired:true};}
+  const counter=await matchTotp(secret,code,{lastCounter:Number(credential.record.lastCounter??-1)});
+  return counter===null?{ok:false}:{ok:true,usedRecovery:false,record:{...credential.record,lastCounter:counter}};
+}
+async function mfaCommit_(env,{credential,record,actor,pending=null,baseToken=''}){
+  const created=nowIso(),token=uuid(),guard=uuid(),expires=new Date(Date.now()+21600000).toISOString();
+  const payload={...actor,success:true,mfaVersion:record.version,mfaVerifiedAt:record.enabled?created:''};delete payload.judgeToken;delete payload.actorToken;
+  const conditions=['(SELECT setting_value FROM system_settings WHERE setting_key=?) IS ?'],params=[credential.key,credential.raw];
+  const aliasValue=JSON.stringify({principal:credential.principal});
+  if(credential.operatorIds.length){conditions.push('NOT EXISTS(SELECT 1 FROM system_settings WHERE setting_key IN ('+credential.operatorIds.map(()=>'?').join(',')+') AND setting_value<>?)');params.push(...credential.operatorIds.map(id=>'security.mfa.operator.v1:'+id),aliasValue);}
+  if(pending){conditions.push('EXISTS(SELECT 1 FROM sessions WHERE token=? AND kind=? AND payload_json=? AND expires_at>?)');params.push(pending.token,pending.kind,pending.raw,created);}
+  if(baseToken){conditions.push("EXISTS(SELECT 1 FROM sessions WHERE token=? AND kind IN ('judge','admin') AND expires_at>?)");params.push(baseToken,created);}
+  const statements=[
+    env.DB.prepare("INSERT INTO sessions(token,kind,payload_json,expires_at,created_at) SELECT ?,CASE WHEN "+conditions.join(' AND ')+" THEN 'MFA_ATOMIC_GUARD' ELSE NULL END,'{}',?,?").bind(guard,...params,expires,created),
+    env.DB.prepare('INSERT INTO system_settings(setting_key,setting_value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=excluded.setting_value,updated_at=excluded.updated_at,updated_by=excluded.updated_by').bind(credential.key,JSON.stringify(record),created,safeStr(actor.name)),
+    env.DB.prepare("INSERT INTO sessions(token,kind,payload_json,expires_at,created_at) VALUES(?,'judge',?,?,?)").bind(token,JSON.stringify(payload),expires,created)
+  ];
+  for(const id of credential.operatorIds)statements.push(env.DB.prepare('INSERT INTO system_settings(setting_key,setting_value,updated_at,updated_by) VALUES(?,?,?,?) ON CONFLICT(setting_key) DO NOTHING').bind('security.mfa.operator.v1:'+id,aliasValue,created,safeStr(actor.name)));
+  if(pending)statements.push(env.DB.prepare('DELETE FROM sessions WHERE token=? AND kind=?').bind(pending.token,pending.kind));
+  statements.push(env.DB.prepare("DELETE FROM sessions WHERE token=? AND kind='MFA_ATOMIC_GUARD'").bind(guard));
+  try{await env.DB.batch(statements);}catch(error){if(/NOT NULL constraint failed: sessions.kind/i.test(String(error?.message||error)))return {success:false,code:'MFA_STATE_CHANGED',message:'인증 정보가 동시에 변경되었거나 요청이 만료되었습니다. 다시 로그인하거나 등록을 시작해주세요.'};throw error;}
+  env.__kclSetSession=token;
+  return {success:true,actor:{...payload,judgeToken:token}};
+}
+async function completeMfaEnrollment_(env,input,actorArg,request){
+  const actor=await getActor(env,actorArg);
+  if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 다시 로그인해주세요.'};
+  const credential=await mfaCredential_(env,actor);
+  if(!await mfaAttemptAllowed_(env,credential.principal,request))return {success:false,message:'인증 시도가 많습니다. 5분 후 다시 시도해주세요.'};
+  const token=safeStr(input?.challengeToken),row=await env.DB.prepare('SELECT payload_json FROM sessions WHERE token=? AND kind=? AND expires_at>?').bind(token,MFA_ENROLL_KIND_,nowIso()).first(),pending=parseJson(row?.payload_json,null);
+  if(!pending||pending.principal!==credential.principal||pending.ownerTokenHash!==await sha256Hex_(actor.judgeToken)||pending.expected!==credential.raw||credential.record?.enabled)return {success:false,message:'등록 요청이 만료되었거나 본인의 요청이 아닙니다. 등록을 다시 시작해주세요.'};
+  if(!mfaMaster_(env))return {success:false,message:'서버 보안 키를 확인해주세요. 등록을 완료하지 않았습니다.'};
+  const secret=await decryptTotpSecret(mfaMaster_(env),credential.principal,pending.secret),counter=await matchTotp(secret,safeStr(input?.code));
+  if(counter===null)return mfaFailure_(env,credential.principal,request);
+  const recovery=await generateRecoveryCodes(credential.principal),record={version:uuid(),enabled:true,secret:pending.secret,lastCounter:counter,recoverySalt:recovery.salt,recoveryHashes:recovery.hashes,enabledAt:nowIso()};
+  const result=await mfaCommit_(env,{credential,record,actor,baseToken:actor.judgeToken,pending:{token,kind:MFA_ENROLL_KIND_,raw:row.payload_json}});
+  if(!result.success)return result;
+  await logSecurityEvent_(env,'MFA_ENABLED',actor.name,credential.principal,'SUCCESS','개인 인증 앱 등록 완료 · 이전 운영 세션 만료');
+  return {...result,recoveryCodes:recovery.codes,message:'2단계 인증을 등록했습니다. 복구 코드 8개는 지금 한 번만 표시됩니다. 이전 운영 세션은 만료됩니다.'};
+}
+async function verifyMfaLogin_(env,input,request){
+  const token=safeStr(input?.challengeToken),row=await env.DB.prepare('SELECT payload_json FROM sessions WHERE token=? AND kind=? AND expires_at>?').bind(token,MFA_LOGIN_KIND_,nowIso()).first(),pending=parseJson(row?.payload_json,null);
+  if(!pending?.actor)return {success:false,message:'로그인 요청이 만료되었습니다. 처음부터 다시 로그인해주세요.'};
+  const credential=await mfaCredential_(env,pending.actor);
+  if(!await mfaAttemptAllowed_(env,credential.principal,request))return {success:false,message:'인증 시도가 많습니다. 5분 후 다시 시도해주세요.'};
+  if(!credential.record?.enabled||credential.record.version!==pending.version||credential.principal!==pending.principal)return mfaFailure_(env,credential.principal,request);
+  const actor=await hydrateActorFromOperators_(env,pending.actor);
+  if(!actor||(hasAdmin(actor)&&!/^admin-|^compat-phone-password/.test(safeStr(pending.actor.authMode))))return {success:false,message:'현재 계정 권한을 다시 확인해주세요. 처음부터 로그인해야 합니다.'};
+  const factor=await mfaFactorResult_(env,credential,input);
+  if(!factor.ok)return mfaFailure_(env,credential.principal,request,factor.setupRequired?'인증 앱 설정 키 확인이 필요합니다. 복구 코드를 사용하거나 운영 책임자에게 문의해주세요.':undefined);
+  const result=await mfaCommit_(env,{credential,record:factor.record,actor,pending:{token,kind:MFA_LOGIN_KIND_,raw:row.payload_json}});
+  if(!result.success)return result;
+  await logSecurityEvent_(env,factor.usedRecovery?'MFA_RECOVERY_LOGIN':'MFA_LOGIN_SUCCESS',actor.name,credential.principal,'SUCCESS','2단계 인증 로그인 완료');
+  return result.actor;
+}
+async function changeMfaSettings_(env,input,actorArg,disable,request){
+  const actor=await getActor(env,actorArg);
+  if(!actor||actor._paperEntry)return {success:false,message:'본인의 운영 계정으로 다시 로그인해주세요.'};
+  const credential=await mfaCredential_(env,actor);
+  if(!credential.record?.enabled)return {success:false,message:'등록된 인증 앱이 없습니다.'};
+  if(!await mfaAttemptAllowed_(env,credential.principal,request)||!await mfaVerifyFirstFactor_(env,actor,{...input,useRecentLogin:false},request))return {success:false,message:'현재 로그인 정보와 인증번호를 다시 확인해주세요.'};
+  const factor=await mfaFactorResult_(env,credential,input);
+  if(!factor.ok)return mfaFailure_(env,credential.principal,request);
+  const recovery=disable?null:await generateRecoveryCodes(credential.principal);
+  const record=disable?{version:uuid(),enabled:false,disabledAt:nowIso()}:{...factor.record,version:uuid(),recoverySalt:recovery.salt,recoveryHashes:recovery.hashes};
+  const result=await mfaCommit_(env,{credential,record,actor,baseToken:actor.judgeToken});
+  if(!result.success)return result;
+  await logSecurityEvent_(env,disable?'MFA_DISABLED':'MFA_RECOVERY_ROTATED',actor.name,credential.principal,'SUCCESS',disable?'개인 인증 앱 해제 · 이전 세션 만료':'복구 코드 교체 · 이전 코드와 세션 만료');
+  return {...result,...(recovery?{recoveryCodes:recovery.codes}:{}),message:disable?'2단계 인증을 해제했습니다. 새 장치의 인증 앱을 다시 등록할 수 있습니다.':'복구 코드를 새로 발급했습니다. 이전 복구 코드는 더 이상 사용할 수 없습니다.'};
+}
+async function getAccountSecurityEvents_(env,actorArg){
+  const actor=await getActor(env,actorArg);
+  if(!hasAdmin(actor))return {success:false,message:'보안 활동은 전체 관리자만 조회할 수 있습니다.'};
+  const rows=await env.DB.prepare("SELECT action,status,COUNT(*) AS count,MIN(created_at) AS firstAt,MAX(created_at) AS lastAt FROM security_events WHERE (action LIKE 'MFA_%' OR action LIKE 'ADMIN_LOGIN_%' OR action LIKE 'ADMIN_ALL_BACKUP_%') AND created_at>? GROUP BY action,status,CAST(strftime('%s',created_at) AS INTEGER)/900 ORDER BY lastAt DESC LIMIT 60").bind(new Date(Date.now()-7*86400000).toISOString()).all();
+  return {success:true,events:rows.results||[]};
+}
 async function hydrateActorFromOperators_(env, actor) {
   if (!actor) return null;
   const name = safeStr(actor.name || actor.judgeName || actor.operatorName || '');
   const phone = normalizePhone(actor.phone || '');
-  if (!name || !phone) return actor;
+  if (!name || !phone) return null;
   try {
     const rows = await env.DB.prepare('SELECT * FROM operators WHERE phone=? ORDER BY id').bind(phone).all();
     const list = operatorRowsForLogin_(rows.results || [], name, phone);
@@ -1447,40 +1661,31 @@ async function hydrateActorFromOperators_(env, actor) {
       }))
     };
   } catch (e) {
-    return actor;
+    // A transient database failure must not restore a removed/older role.
+    // Propagate the error so the client can retry without clearing its draft.
+    throw e;
   }
 }
 
 async function actorFromIdentityFallback_(env, actorArg) {
-  const raw = actorArg && typeof actorArg === 'object' ? actorArg : {};
-  const name = safeStr(raw.name || raw.judgeName || raw.operatorName || '');
-  const phone = normalizePhone(raw.phone || '');
-  if (!name || !phone) return null;
-  if (name === '관리자' && phone === '01000000000') return null;
-  const rows = await env.DB.prepare('SELECT * FROM operators WHERE phone=? ORDER BY id').bind(phone).all();
-  const list = operatorRowsForLogin_(rows.results || [], name, phone);
-  if (!list.length) return null;
-  const base = { name, judgeName: name, phone };
-  const hydrated = await hydrateActorFromOperators_(env, base);
-  if (!hydrated) return null;
-  hydrated.judgeToken = await issueSession(env, 'judge', hydrated, 21600);
-  return hydrated;
+  // Kept as a fail-closed compatibility symbol for old callers. Name and phone
+  // are identifiers, not authentication credentials, and must not mint sessions.
+  return null;
 }
 async function getActor(env, actor) {
   if (!actor) return null;
   if (typeof actor === 'string') actor = { judgeToken: actor };
 
-  // Stage7 auth fix:
-  // 이전 버전의 브라우저 저장값에는 judgeToken이 없거나, 보안 강화 후 세션이 만료되어
-  // 관리자/등록 권한이 끊기는 경우가 있었습니다.
-  // 이 경우에도 이름+연락처가 포함되어 있으면 D1 operators 테이블을 다시 조회해
-  // 최신 권한을 재발급합니다. 단, D1에 실제 등록된 계정만 통과합니다.
-  const token = safeStr(actor.judgeToken || actor.actorToken || '');
+  const rawToken = safeStr(actor.judgeToken || actor.actorToken || '');
+  const token = rawToken==='cookie' ? safeStr(env.__kclCookieSession) : rawToken;
   if (token) {
     const row = await env.DB.prepare('SELECT kind,payload_json FROM sessions WHERE token=? AND expires_at > ?').bind(token, nowIso()).first();
     const payload = row ? parseJson(row.payload_json, null) : null;
     if (payload) {
       if(row.kind===PAPER_ENTRY_KIND)return paperEntryActor_(env,payload,token);
+      if(!['judge','admin'].includes(row.kind))return null;
+      const credential=await mfaCredential_(env,payload);
+      if((credential.record&&payload.mfaVersion!==credential.record.version)||(!credential.record&&payload.mfaVersion))return null;
       const hydrated = await hydrateActorFromOperators_(env, payload);
       if (hydrated) {
         // Keep the still-valid token attached. Older session payloads were saved
@@ -1492,7 +1697,7 @@ async function getActor(env, actor) {
     }
   }
 
-  return actorFromIdentityFallback_(env, actor);
+  return null;
 }
 async function requireActorForCode_(env, actorArg, code, message) {
   const actor = await getActor(env, actorArg);
@@ -5070,6 +5275,95 @@ function scoreBackupRowOut_(code, item, headers) {
     '순위반영여부': countable ? 'Y' : 'N',
     '순위반영제외사유': countable ? '' : scoreBackupExclusionReason_(code, item, categoryInfo)
   }, base);
+}
+const ALL_BACKUP_KIND_='ADMIN_ALL_BACKUP_V1';
+const BACKUP_AUX_KINDS_=['KTCC_HIDDEN_MISSION','KTCC_FINAL_DECISION','MOB_CALIBRATION_CHECK','IKRC_CALIBRATION_CHECK','IKRC_OFFICIAL_CALIBRATION_CHECK','IKRC_STATION_FINALIZATION','IKRC_SEED_MATCH','IKRC_SEED_RESULT','IKRC_OFFICIAL_SELECTION','OFFICIAL_RANKING_OVERRIDE','PAPER_ENTRY_ARCHIVE','IKRC_SEED_MATCH_ARCHIVE'];
+function allBackupDatasets_(){
+  const codes=COMPETITION_CODES.map(code=>"'"+code+"'").join(',');
+  return [
+    {key:'competitions',table:'competitions',where:'code IN ('+codes+')',limit:50},
+    {key:'operators',table:'operators',where:'1=1',limit:100},
+    {key:'participants',table:'participants',where:'competition_code IN ('+codes+')',limit:100},
+    {key:'scores',table:'scores',where:'competition_code IN ('+codes+')',limit:10},
+    {key:'operating_records',table:'sessions',where:'kind IN ('+BACKUP_AUX_KINDS_.map(kind=>"'"+kind+"'").join(',')+')',limit:10},
+    {key:'operating_settings',table:'system_settings',where:"setting_key IN ('ikrc_final_judge_roster','moc_final_official_ranks_20261114_v1','teamlead_debrief_preview_enabled') OR setting_key LIKE 'registry_batch_trash:%'",limit:50}
+  ];
+}
+async function requireAllBackupAdmin_(env,actorArg){
+  const actor=await getActor(env,actorArg);
+  return hasAdmin(actor)&&!actor._paperEntry?{actor}:{error:{success:false,message:'전체 대회 백업은 로그인된 전체 관리자만 다운로드할 수 있습니다.'}};
+}
+function sanitizeOperationalBackupValue_(value,key=''){
+  const compact=String(key).replace(/[\s_-]/g,'');
+  if(/^(?:.*password(?:hash)?|.*secret(?:code|key)?|securityCode|otp|apiKey|authorization|(?:judge|actor|operator|admin|session|manager|ticket|access|refresh)?token|recoveryCodes|recoveryHashes)$/i.test(compact))return undefined;
+  if(typeof value==='string'&&/^(?:payload_json|option_settings|extra_json|setting_value)$/.test(key)){
+    if(!value.trim())return value;
+    let parsed;try{parsed=JSON.parse(value);}catch{throw new Error('BACKUP_INVALID_JSON');}
+    return JSON.stringify(sanitizeOperationalBackupValue_(parsed));
+  }
+  if(Array.isArray(value))return value.map(item=>sanitizeOperationalBackupValue_(item));
+  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([name,item])=>[name,sanitizeOperationalBackupValue_(item,name)]).filter(([,item])=>item!==undefined));
+  return value;
+}
+async function beginAllCompetitionBackup_(env,actorArg,request){
+  const auth=await requireAllBackupAdmin_(env,actorArg);if(auth.error)return auth.error;
+  const principal=await mfaPrincipal_(auth.actor),limit=await rateLimit_(env,'all-backup:'+principal,5,3600);
+  if(!limit.ok)return {success:false,message:'전체 백업 요청이 많습니다. 잠시 후 다시 시도해주세요. 기존 자료는 변경되지 않았습니다.'};
+  const specs=allBackupDatasets_(),createdAt=nowIso(),results=await env.DB.batch(specs.map(spec=>env.DB.prepare('SELECT COUNT(*) AS count,COALESCE(MAX(rowid),0) AS maxId FROM '+spec.table+' WHERE ('+spec.where+')')));
+  const datasets=[];
+  for(let i=0;i<specs.length;i++){
+    const bounds=results[i].results?.[0]||{},schema=await env.DB.prepare('PRAGMA table_info('+specs[i].table+')').all();
+    datasets.push({key:specs[i].key,table:specs[i].table,count:Number(bounds.count||0),maxId:Number(bounds.maxId||0),columns:(schema.results||[]).map(col=>({name:col.name,type:col.type,pk:col.pk}))});
+  }
+  const pending={version:1,principal,ownerTokenHash:await sha256Hex_(auth.actor.judgeToken),createdAt,datasets};
+  const backupId=await issueSession(env,ALL_BACKUP_KIND_,pending,1200);
+  await logSecurityEvent_(env,'ADMIN_ALL_BACKUP_STARTED',auth.actor.name,principal,'STARTED','전체 대회 운영자료 백업 요청');
+  return {success:true,backupId,schemaVersion:1,createdAt,expiresIn:1200,competitionCodes:COMPETITION_CODES,datasets,snapshotPolicy:'bounded-live-read-not-point-in-time',excluded:['로그인 세션·인증번호·MFA 키·복구 코드·서버 시크릿','DB 밖의 원격 파일 원본'],attachments:'DB에 저장된 인라인 사진·서명은 JSON 원본에 포함됩니다. 외부 URL은 참조만 포함합니다.'};
+}
+async function allBackupContext_(env,input,actorArg){
+  const auth=await requireAllBackupAdmin_(env,actorArg);if(auth.error)return auth;
+  const backupId=safeStr(input?.backupId),row=await env.DB.prepare('SELECT payload_json FROM sessions WHERE token=? AND kind=? AND expires_at>?').bind(backupId,ALL_BACKUP_KIND_,nowIso()).first(),pending=parseJson(row?.payload_json,null);
+  if(!pending||pending.principal!==await mfaPrincipal_(auth.actor)||pending.ownerTokenHash!==await sha256Hex_(auth.actor.judgeToken))return {error:{success:false,message:'백업 요청이 만료되었거나 본인의 요청이 아닙니다. 전체 백업을 다시 시작해주세요.'}};
+  return {...auth,backupId,pending};
+}
+async function getAllCompetitionBackupPage_(env,input,actorArg){
+  const context=await allBackupContext_(env,input,actorArg);if(context.error)return context.error;
+  const spec=allBackupDatasets_().find(item=>item.key===input?.dataset),bounds=context.pending.datasets.find(item=>item.key===input?.dataset),after=Number(input?.after??0);
+  if(!spec||!bounds||!Number.isSafeInteger(after)||after<0||after>bounds.maxId)return {success:false,message:'백업 범위와 페이지를 확인해주세요.'};
+  const result=await env.DB.prepare('SELECT rowid AS _backupRowId,* FROM '+spec.table+' WHERE ('+spec.where+') AND rowid>? AND rowid<=? ORDER BY rowid LIMIT ?').bind(after,bounds.maxId,spec.limit).all();
+  const rows=[];let bytes=0,cursor=after;
+  try{
+    for(const original of result.results||[]){
+      const {_backupRowId,...data}=original;
+      // These whitelisted auxiliary keys identify tournament/calibration records,
+      // not authentication sessions. Preserve their primary key for recovery.
+      const row=sanitizeOperationalBackupValue_(data);
+      if(spec.key==='operating_records')row.token=data.token;
+      const size=new TextEncoder().encode(JSON.stringify(row)).length;
+      if(size>12*1024*1024)return {success:false,code:'BACKUP_LARGE_RECORD',message:'단일 첨부 기록이 커서 웹 일괄 백업을 완료하지 못했습니다. Cloudflare D1 원본 내보내기를 이용해주세요. 평가 기록은 변경하지 않았습니다.'};
+      if(rows.length&&bytes+size>1536*1024)break;
+      rows.push(row);bytes+=size;cursor=Number(_backupRowId);
+    }
+  }catch(error){if(error.message==='BACKUP_INVALID_JSON')return {success:false,code:'BACKUP_INVALID_JSON',message:'원본 JSON 형식을 확인하지 못한 기록이 있어 백업을 중단했습니다. 일부만 완료된 백업을 정상 파일로 저장하지 않습니다. 원본 DB는 그대로 유지됩니다.'};throw error;}
+  const done=!(result.results||[]).length||cursor>=bounds.maxId||((result.results||[]).length<spec.limit&&rows.length===(result.results||[]).length);
+  return {success:true,dataset:spec.key,table:spec.table,rows,nextCursor:cursor,done,readAt:nowIso()};
+}
+async function finishAllCompetitionBackup_(env,input,actorArg){
+  const context=await allBackupContext_(env,input,actorArg);if(context.error)return context.error;
+  const supplied=input?.counts;
+  if(!supplied||context.pending.datasets.some(item=>!Number.isSafeInteger(supplied[item.key])||supplied[item.key]!==item.count))return {success:false,code:'BACKUP_INCOMPLETE',message:'수집하지 못한 자료가 있어 백업을 완료하지 않았습니다. 다시 시작해주세요.'};
+  for(const spec of allBackupDatasets_()){
+    const bounds=context.pending.datasets.find(item=>item.key===spec.key),current=await env.DB.prepare('SELECT COUNT(*) AS count FROM '+spec.table+' WHERE ('+spec.where+') AND rowid<=?').bind(bounds.maxId).first();
+    if(Number(current?.count||0)!==bounds.count)return {success:false,code:'BACKUP_CHANGED',message:'백업 도중 자료가 추가·삭제되어 수집 범위를 확인하지 못했습니다. 수정 작업이 끝난 후 다시 백업해주세요.'};
+  }
+  await env.DB.prepare('DELETE FROM sessions WHERE token=? AND kind=?').bind(context.backupId,ALL_BACKUP_KIND_).run();
+  await logSecurityEvent_(env,'ADMIN_ALL_BACKUP_COMPLETED',context.actor.name,context.pending.principal,'SUCCESS','전체 대회 운영자료 수집 완료');
+  return {success:true,completedAt:nowIso(),message:'전체 대회 운영자료 수집이 완료되었습니다. 조회 시점이 서로 다를 수 있으므로 DB 시점 복구는 별도 복구 지점을 사용해주세요.'};
+}
+async function cancelAllCompetitionBackup_(env,input,actorArg){
+  const context=await allBackupContext_(env,input,actorArg);if(context.error)return context.error;
+  await env.DB.prepare('DELETE FROM sessions WHERE token=? AND kind=?').bind(context.backupId,ALL_BACKUP_KIND_).run();
+  return {success:true};
 }
 async function getScoreBackupReport(env, competitionCode, actorArg) {
   const code = safeStr(competitionCode).toUpperCase();
@@ -8956,8 +9250,10 @@ async function sendTestSMS(env, phone, actorArg, request = null) {
 }
 
 async function logoutSession(env, actorArg) {
-  const token = safeStr(actorArg && actorArg.judgeToken);
-  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token=? AND kind='judge'").bind(token).run();
+  const rawToken = safeStr(actorArg && actorArg.judgeToken);
+  const token=rawToken==='cookie'?safeStr(env.__kclCookieSession):rawToken;
+  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token=? AND kind IN ('judge','admin')").bind(token).run();
+  if(rawToken==='cookie'||(token&&token===env.__kclCookieSession))env.__kclClearSession=true;
   return {success:true};
 }
 

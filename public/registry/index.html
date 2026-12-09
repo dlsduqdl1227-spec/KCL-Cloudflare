@@ -105,6 +105,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
   </div>
 
   <div id="main" class="hidden">
+    <a class="kcl-security-link" href="/security/">내 계정 보안 · 인증 앱 연결</a>
     <div class="card compact-card" id="registry-context">
       <div class="section-title">
         <div>
@@ -341,6 +342,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 </div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
+<script src="/assets/account-security.js?v=318"></script>
 <script>
 var actor=null, configs=[], templates={}, currentRegistryTab='players', operatorRows=[], participantRows=[], selectiveResetScores=[], participantSortMode='number-asc';
 var editingParticipantId=null, editingParticipantOriginal=null, editingOperatorId=null, editingAdminId=null;
@@ -359,7 +361,7 @@ function readAdminActor(){
   }catch(e){return null;}
 }
 function isAdminActor(a){var t=String((a&&(a.accountType||a.type))||'').toUpperCase();var rows=Array.isArray(a&&a.operatorRows)?a.operatorRows:[];return a && (t==='ADMIN'||/관리자|admin|총괄/i.test(a.role||'')||rows.some(function(r){return String(r.accountType||'').toUpperCase()==='ADMIN'||/관리자|admin|총괄/i.test(r.role||'');}));}
-function saveAdminActor(a){try{localStorage.setItem('kclAdminActor', JSON.stringify(a));}catch(e){}}
+function saveAdminActor(a){try{localStorage.setItem('kclAdminActor', JSON.stringify(a));if(a.judgeToken)localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:a.judgeToken}));}catch(e){}}
 function refreshActorThenLoad(saved){actor=saved;rpc('refreshAdminActor',[saved],function(res){if(res&&res.success&&res.actor){actor=res.actor;saveAdminActor(actor);document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();return;} clearSavedAdminActor();document.getElementById('loginCard').classList.remove('hidden');document.getElementById('main').classList.add('hidden');msg('loginMsg',(res&&res.message)||'권한 확인이 필요합니다. 다시 로그인해주세요.',true);},function(e){clearSavedAdminActor();document.getElementById('loginCard').classList.remove('hidden');document.getElementById('main').classList.add('hidden');msg('loginMsg',(e&&e.message)||'권한 새로고침 실패. 다시 로그인해주세요.',true);});}
 
 // 내부 표준 CSV는 이전 버전 호환을 위해 유지합니다.
@@ -423,7 +425,7 @@ function login(){
   var action=kclUi.beginAction(document.getElementById('registry-login-button'),'로그인 중...',function(){msg('loginMsg','응답이 지연되고 있습니다. 연결을 확인한 후 다시 시도해주세요.',true);});
   if(!action)return;
   msg('loginMsg','로그인 중...');
-  rpc('adminLogin',[adminId,password,secret],function(res){if(!action.finish())return;if(!res||!res.success){msg('loginMsg',(res&&res.message)||'로그인에 실패했습니다.',true);return} if(!isAdminActor(res)){msg('loginMsg','전체 관리자 권한이 필요합니다. 대회팀장은 첫 화면의 평가 메뉴에서 로그인해주세요.',true);return} actor=res;saveAdminActor(res);document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();},function(err){if(action.finish())msg('loginMsg',(err&&err.message)||'서버 연결을 확인해주세요.',true);})
+  rpc('adminLogin',[adminId,password,secret],function(res){if(!action.finish())return;KCLAccount.completeLogin(res).then(function(result){if(!isAdminActor(result)){msg('loginMsg','전체 관리자 권한이 필요합니다. 대회팀장은 첫 화면의 평가 메뉴에서 로그인해주세요.',true);return;}actor=result;saveAdminActor(result);document.getElementById('loginCard').classList.add('hidden');document.getElementById('main').classList.remove('hidden');loadRegistry();}).catch(function(err){msg('loginMsg',err.message||'로그인에 실패했습니다.',true);});},function(err){if(action.finish())msg('loginMsg',(err&&err.message)||'서버 연결을 확인해주세요.',true);})
 }
 function setParticipantDefaultSortForCode_(code){code=String(code||'').toUpperCase();var select=document.getElementById('participantSortMode');if(!select)return;if(code==='MOC'){select.value='schedule';participantSortMode='schedule';}else if(code==='KCR'){select.value='number-asc';participantSortMode='number-asc';}}
 function loadRegistry(){rpc('getRegistryData',['ALL',actor],function(res){if(!res.success){alert(res.message);return}var currentCode=(document.getElementById('comp')&&document.getElementById('comp').value)||'';configs=res.configs||[];templates=res.templates||{};operatorRows=res.operators||[];var sel=document.getElementById('comp');sel.innerHTML=configs.map(function(c){return '<option value="'+c.code+'">'+c.code+' · '+c.name+'</option>'}).join('');if(currentCode&&configs.some(function(c){return c.code===currentCode;}))sel.value=currentCode;if(!configs.length){msg('loginMsg','접근 가능한 대회가 없습니다.',true);return;}setParticipantDefaultSortForCode_(sel.value);syncOperatorRoleOptions();fillParticipantTemplate();fillOperatorTemplate();updateManualParticipantFields();updateMobSchedulePresetVisibility_();loadParticipants();renderOperatorTables();updateMainStatus();loadSelectiveResetOptions();})}

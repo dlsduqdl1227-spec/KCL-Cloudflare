@@ -31,6 +31,24 @@
 /registry/*
   Cache-Control: no-store
 
+/security/*
+  Cache-Control: no-store
+
+/assets/account-security.js
+  Cache-Control: no-store
+
+/assets/account-security.css
+  Cache-Control: no-store
+
+/assets/all-competition-backup.js
+  Cache-Control: no-store
+
+/assets/all-competition-backup.css
+  Cache-Control: no-store
+
+/assets/backup-zip.js
+  Cache-Control: no-store
+
 /assets/kcl-api-shim.js
   Cache-Control: no-store
 

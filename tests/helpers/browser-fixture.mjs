@@ -38,8 +38,8 @@ export async function createBrowserFixture(options = {}) {
       if (options.apiHandler) {
         try {
           let body=''; for await (const chunk of req) body+=chunk;
-          const response=await options.apiHandler(JSON.parse(body || '{}'));
-          res.writeHead(response.status,{'Content-Type':'application/json'});res.end(await response.text());
+          const response=await options.apiHandler(JSON.parse(body || '{}'),{headers:req.headers,url:new URL(req.url,'http://'+req.headers.host).href});
+          res.writeHead(response.status,{'Content-Type':'application/json',...(response.headers.get('Set-Cookie')?{'Set-Cookie':response.headers.get('Set-Cookie')}:{})});res.end(await response.text());
         } catch (err) { res.writeHead(500,{'Content-Type':'application/json'});res.end(JSON.stringify({success:false,message:String(err)})); }
         return;
       }

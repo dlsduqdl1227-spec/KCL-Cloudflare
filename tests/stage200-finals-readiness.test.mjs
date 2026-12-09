@@ -4,7 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 
 // Execute the real RPC implementation against an isolated in-memory D1 adapter.
 // This test never connects to Cloudflare or modifies competition records.
-const source = fs.readFileSync(new URL('../functions/api/rpc.js', import.meta.url), 'utf8');
+const source = fs.readFileSync(new URL('../functions/api/rpc.js', import.meta.url), 'utf8')
+  .replace('../../lib/totp.mjs',new URL('../lib/totp.mjs',import.meta.url).href);
 const exported = ['onRequestPost','participantRoundNumber_','mobActiveParticipantDateFromConfig_',
   'canonicalScoreForPayload_','kcacSubtotalFromRaw_','aggregateRankingGroup_',
   'KCAC_QUAL_TOTAL_SPEC_','KCAC_FINAL_PATTERN_SPEC_','KCAC_FINAL_SENSORY_SPEC_'];

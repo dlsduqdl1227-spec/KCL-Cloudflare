@@ -64,6 +64,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 
     <div id="adminMain" class="hidden">
       <div class="msg ok" id="welcome"></div>
+      <a class="kcl-security-link" href="/security/">계정 보안 · 인증 앱 관리</a>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
         <button type="button" onclick="logoutAdmin()" style="background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.18)">로그아웃</button>
       </div>
@@ -85,6 +86,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
   </section>
 </main>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
+<script src="/assets/account-security.js?v=318"></script>
 <script>
 function msg(text, type){var el=document.getElementById('msg');el.textContent=text||'';el.className='msg'+(type==='err'?' err':(type==='ok'?' ok':''));}
 function saveActor(actor){try{localStorage.setItem('kclAdminActor', JSON.stringify(actor));if(actor.judgeToken)localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:actor.judgeToken}));}catch(e){}}
@@ -106,7 +108,7 @@ function loadSystemStatus(actor){var el=document.getElementById('systemStatus');
 function refreshActorAndShow(actor){if(!actor){return;} google.script.run.withSuccessHandler(function(res){if(res&&res.success&&res.actor){saveActor(res.actor);showAdmin(res.actor);}else{clearSavedActor();document.getElementById('loginBox').classList.remove('hidden');document.getElementById('adminMain').classList.add('hidden');msg((res&&res.message)||'권한 확인이 필요합니다. 다시 로그인해주세요.','err');}}).withFailureHandler(function(e){clearSavedActor();document.getElementById('loginBox').classList.remove('hidden');document.getElementById('adminMain').classList.add('hidden');msg((e&&e.message)||'권한 새로고침 실패. 다시 로그인해주세요.','err');}).refreshAdminActor(actor);}
 function sendTestSms(){var actor=readActor();var phone=document.getElementById('testPhone').value;var el=document.getElementById('systemStatus');if(!actor){msg('관리자 로그인 후 이용해주세요.','err');return;} if(!phone){msg('테스트 받을 번호를 입력해주세요.','err');return;} el.textContent='SMS 테스트 발송 중...'; google.script.run.withSuccessHandler(function(res){if(!res||!res.success){el.textContent=(res&&res.message)||'SMS 테스트 실패';return;} el.textContent=(res.message||'테스트 문자 발송 완료')+'\nprovider: '+(res.provider||'-');}).withFailureHandler(function(e){el.textContent=e.message||String(e);}).sendTestSMS(phone, actor);}
 function isAdmin(res){var t=String((res&&(res.accountType||res.type))||'').toUpperCase();var rows=Array.isArray(res&&res.operatorRows)?res.operatorRows:[];return res && (t==='ADMIN'||/관리자|admin|총괄/i.test(res.role||'')||rows.some(function(r){return String(r.accountType||'').toUpperCase()==='ADMIN'||/관리자|admin|총괄/i.test(r.role||'');}));}
-function logoutAdmin(){clearSavedActor();document.getElementById('adminMain').classList.add('hidden');document.getElementById('loginBox').classList.remove('hidden');msg('저장된 권한을 지웠습니다. 아이디/비밀번호/시크릿 코드로 다시 로그인해주세요.','ok');}
+async function logoutAdmin(){try{var actor=readActor();if(actor)await KCLAccount.rpc('logoutSession',[{judgeToken:actor.judgeToken}]);}catch(e){msg('로그아웃을 완료하지 못했습니다. 연결을 확인한 후 다시 시도해주세요.','err');return;}clearSavedActor();document.getElementById('adminMain').classList.add('hidden');document.getElementById('loginBox').classList.remove('hidden');msg('로그아웃했습니다. 아이디/비밀번호/시크릿 코드로 다시 로그인해주세요.','ok');}
 function login(){
   var adminId=document.getElementById('loginName').value.trim();
   var password=document.getElementById('loginPhone').value;
@@ -122,7 +124,7 @@ function login(){
   var action=kclUi.beginAction(document.getElementById('admin-login-button'),'로그인 중...',function(){msg('응답이 지연되고 있습니다. 연결을 확인한 후 다시 시도해주세요.','err');});
   if(!action)return;
   msg('로그인 중...');
-  google.script.run.withSuccessHandler(function(res){if(!action.finish())return;if(!res||!res.success){msg((res&&res.message)||'로그인 실패','err');return;} if(!isAdmin(res)){msg('전체 관리자 권한이 필요합니다. 대회팀장·심사위원은 첫 화면의 평가 메뉴에서 로그인해주세요.','err');return;} saveActor(res);showAdmin(res);}).withFailureHandler(function(e){if(action.finish())msg(e.message||String(e),'err');}).adminLogin(adminId,password,secret);
+  google.script.run.withSuccessHandler(function(res){if(!action.finish())return;KCLAccount.completeLogin(res).then(function(actor){if(!isAdmin(actor)){msg('전체 관리자 권한이 필요합니다. 대회팀장·심사위원은 첫 화면의 평가 메뉴에서 로그인해주세요.','err');return;}saveActor(actor);showAdmin(actor);}).catch(function(e){msg(e.message||'로그인 실패','err');});}).withFailureHandler(function(e){if(action.finish())msg(e.message||String(e),'err');}).adminLogin(adminId,password,secret);
 }
 var existing=readActor();if(existing&&isAdmin(existing)) refreshActorAndShow(existing);
 </script>
