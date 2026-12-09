@@ -148,7 +148,7 @@
   }
   async function previewMessages(){
     try{
-      var ids=Array.from(document.querySelectorAll('.class-message-target:checked')).map(el=>el.value);preview=success(await rpc('previewKcrClassMessages',{candidateIds:ids}));var list=$('class-message-previews');list.replaceChildren();
+      var ids=Array.from(document.querySelectorAll('.class-message-target:checked')).map(el=>el.value);preview=success(await rpc('previewKcrClassMessages',{candidateIds:ids,retryRejected:$('class-message-retry-rejected').checked}));var list=$('class-message-previews');list.replaceChildren();
       preview.recipients.forEach(function(recipient){var card=node('article',undefined,'class-message-card');card.append(node('h3',recipient.name+' · '+recipient.phone),node('pre',recipient.text));list.appendChild(card);});$('class-message-confirmed').checked=false;$('class-message-preview-area').hidden=false;$('class-message-progress').textContent=preview.recipients.length+'명 · 5분 이내 확인 후 발송해주세요.';
     }catch(e){notice(e.message,true);}
   }

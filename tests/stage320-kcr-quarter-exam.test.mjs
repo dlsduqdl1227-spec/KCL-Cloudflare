@@ -14,7 +14,8 @@ async function login(api,candidate,cohort='2027-Q1'){
   const verified=await ok(api,'verifyKcrClassOtp',{cohort,challengeToken:pending.challengeToken,code:api.lastCode()},{});
   return {actor:{classToken:'cookie'},cookie:verified.response.headers.get('Set-Cookie').split(';')[0],pending};
 }
-async function answer(api,login,attempt,amount){for(let i=0;i<amount;i++)attempt=(await ok(api,'saveKcrClassAnswer',{cohort:attempt.cohort,attemptId:attempt.id,expectedRevision:attempt.revision,questionId:'q'+i,answer:i%4},login.actor,login.cookie)).body.attempt;return attempt;}
+function secretSnapshot(api,attempt){return JSON.parse(api.db.prepare("SELECT payload_json FROM sessions WHERE kind='KCR_CLASS_EXAM_V1' AND json_extract(payload_json,'$.id')=?").get(attempt.id).payload_json);}
+async function answer(api,login,attempt,amount){const snapshot=secretSnapshot(api,attempt);for(let i=0;i<amount;i++)attempt=(await ok(api,'saveKcrClassAnswer',{cohort:attempt.cohort,attemptId:attempt.id,expectedRevision:attempt.revision,questionId:'q'+i,answer:snapshot.questions[i].correct},login.actor,login.cookie)).body.attempt;return attempt;}
 
 test('quarter-scoped phone authentication, 25x4-point grading, 30-minute immutable clock and private results preserve every competition',async()=>{
   const api=await createSmsFixture();try{
@@ -24,6 +25,7 @@ test('quarter-scoped phone authentication, 25x4-point grading, 30-minute immutab
     const unknown=await call(api,'startKcrClassExam',scope,{});assert.equal(unknown.body.success,false);
     let attempt=(await ok(api,'startKcrClassExam',{...scope,startedAt:'2099-01-01',durationSeconds:99999},self.actor,self.cookie)).body.attempt;
     assert.equal(Date.parse(attempt.deadlineAt)-Date.parse(attempt.startedAt),1800000);assert.equal(attempt.questions.length,25);
+    secretSnapshot(api,attempt).questions.forEach((question,i)=>{assert.deepEqual(question.choices.slice().sort(),bank().questions[i].choices.slice().sort());assert.equal(question.choices[question.correct],bank().questions[i].choices[i%4]);});
     assert.doesNotMatch(JSON.stringify(attempt),/"(?:correct|explanation|score|result)":/);
     const originalId=attempt.id,startedAt=attempt.startedAt;attempt=await answer(api,self,attempt,18);
     const repeated=(await ok(api,'startKcrClassExam',scope,self.actor,self.cookie)).body.attempt;assert.equal(repeated.id,originalId);assert.equal(repeated.startedAt,startedAt);
@@ -47,7 +49,7 @@ test('expiry, stale edits, parallel OTP guesses and cross-candidate access canno
     assert.ok(guesses.every(r=>!r.body.success));const record=JSON.parse(api.db.prepare('SELECT payload_json FROM sessions WHERE token=?').get(pending.challengeToken).payload_json);assert.equal(record.tries,5);
     assert.equal((await call(api,'verifyKcrClassOtp',{cohort:'2027-Q1',challengeToken:pending.challengeToken,code:api.lastCode()},{})).body.success,false);
     const self=await login(api,candidate),scope={cohort:'2027-Q1'};let attempt=(await ok(api,'startKcrClassExam',scope,self.actor,self.cookie)).body.attempt;
-    const saved=(await ok(api,'saveKcrClassAnswer',{...scope,attemptId:attempt.id,expectedRevision:attempt.revision,questionId:'q0',answer:0},self.actor,self.cookie)).body.attempt;
+    const saved=(await ok(api,'saveKcrClassAnswer',{...scope,attemptId:attempt.id,expectedRevision:attempt.revision,questionId:'q0',answer:secretSnapshot(api,attempt).questions[0].correct},self.actor,self.cookie)).body.attempt;
     assert.equal((await call(api,'saveKcrClassAnswer',{...scope,attemptId:attempt.id,expectedRevision:attempt.revision,questionId:'q1',answer:1},self.actor,self.cookie)).body.conflict,true);
     const token='KCR_CLASS_EXAM_V1:2027-Q1:'+candidate.id,row=api.db.prepare('SELECT payload_json FROM sessions WHERE token=?').get(token),expired=JSON.parse(row.payload_json);expired.deadlineAt=new Date(Date.now()-1000).toISOString();api.db.prepare('UPDATE sessions SET payload_json=? WHERE token=?').run(JSON.stringify(expired),token);
     const late=(await ok(api,'saveKcrClassAnswer',{...scope,attemptId:attempt.id,expectedRevision:saved.revision,questionId:'q1',answer:1},self.actor,self.cookie)).body.attempt;assert.equal(late.status,'SUBMITTED');assert.equal(late.answers.q1,undefined);
@@ -70,6 +72,15 @@ test('human calibration decisions, editable notices, confirmation and at-most-on
     assert.equal((await call(api,'sendKcrClassMessage',{...scope,previewId:preview.previewId,candidateId:candidate.id})).body.success,false);assert.equal(api.messages.length,before);
     const request={...scope,previewId:preview.previewId,candidateId:candidate.id,confirmed:true},sent=await Promise.all([1,2].map(()=>call(api,'sendKcrClassMessage',request)));assert.equal(api.messages.length,before+1);assert.ok(sent.some(r=>r.body.state==='ACCEPTED'));
     assert.equal((await call(api,'previewKcrClassMessages',{...scope,candidateIds:[candidate.id]})).body.success,false,'a matching preview cannot resend a completed or uncertain notice');
+    const config=(await ok(api,'getKcrClassManagement',scope)).body.config;
+    await ok(api,'saveKcrClassConfiguration',{...scope,expectedRevision:config.revision,open:true,passTemplate:config.passTemplate+'\nQA 다른 안내'});
+    const rejectedPreview=(await ok(api,'previewKcrClassMessages',{...scope,candidateIds:[candidate.id]})).body;api.setMode('rejected');
+    assert.equal((await call(api,'sendKcrClassMessage',{...scope,previewId:rejectedPreview.previewId,candidateId:candidate.id,confirmed:true})).body.state,'REJECTED');
+    assert.equal((await call(api,'previewKcrClassMessages',{...scope,candidateIds:[candidate.id]})).body.success,false);
+    const retry=(await ok(api,'previewKcrClassMessages',{...scope,candidateIds:[candidate.id],retryRejected:true})).body;api.setMode('accepted');
+    assert.equal((await ok(api,'sendKcrClassMessage',{...scope,previewId:retry.previewId,candidateId:candidate.id,confirmed:true})).body.state,'ACCEPTED');
+    const history=(await ok(api,'getKcrClassManagement',scope)).body.messageHistory;assert.ok(history.some(item=>item.previousAttempts.some(attempt=>attempt.state==='REJECTED')));
+    assert.equal((await call(api,'previewKcrClassMessages',{...scope,candidateIds:[candidate.id],retryRejected:true})).body.success,false);
     assert.equal((await ok(api,'getKcrClassState',scope,self.actor,self.cookie)).body.attempt.status,'SUBMITTED');
     assert.doesNotMatch(JSON.stringify((await ok(api,'getKcrClassState',scope,self.actor,self.cookie)).body),/"(?:result|score|decision|calibration)":/);
   }finally{api.close();}
