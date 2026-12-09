@@ -19,7 +19,12 @@ try{
  const roster=JSON.stringify(api.db.prepare('SELECT * FROM participants ORDER BY id').all());
  for(const [name,phone,mode] of [[api.actor.name,api.actor.phone,'admin'],['KCAC 운영 QA','01071110009','team']]){
   const page=await qa.page(360,900);
-  await login(page,name,phone);
+  if(mode==='admin'){
+   // Administrator sign-in is deliberately limited to the password/secret
+   // route; an ordinary judge's name/phone route cannot bypass MFA.
+   await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);
+   await page.goto(qa.origin+'/assessment/?admin=1');
+  }else await login(page,name,phone);
   if(mode==='admin')await selectOperationsCompetition(page,'KCAC');
   else await page.locator('#pTeam.active #team-comp-list .admin-comp-card').waitFor();
   const entry=page.locator(mode==='admin'?'#admin-comp-list [data-workspace-competition=KCAC] [data-act=eval]':'#team-comp-list [data-act=eval]');
