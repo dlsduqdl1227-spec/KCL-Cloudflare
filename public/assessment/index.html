@@ -2213,7 +2213,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <div class="admin-console-inner">
     <h2>대회 팀장</h2>
     <p style="text-align:center;color:var(--text-3);margin-bottom:24px;font-size:14px" id="team-sub"></p>
-    <a class="kcl-security-link" id="kcr-team-class-link" href="/kcr-class/?view=questions" hidden>KCR 시험 문제</a>
+    <a class="kcl-security-link" id="kcr-team-class-link" href="/kcr-class/?view=questions" hidden style="display:none">KCR 시험 문제</a>
     <div class="review-edit-help">담당 대회의 평가 구분과 진행 단계를 선택해 오픈·마감할 수 있습니다. 디브리핑 공개와 순위·검수도 여기서 관리합니다.</div>
     <div class="admin-section">담당 대회 운영 / 순위 / 검수</div>
     <div id="team-comp-list"></div>
@@ -6460,7 +6460,7 @@ function teamSaveCompetitionConfig(cfg) {
 function loadTeamPanel() {
   _adminRoleOverride = {};
   var classLink=document.getElementById('kcr-team-class-link');
-  if(classLink)classLink.hidden=!isTeamLeaderForCode_('KCR');
+  if(classLink){classLink.hidden=!isTeamLeaderForCode_('KCR');classLink.style.display=classLink.hidden?'none':'';}
   document.getElementById('team-sub').innerHTML =
     judgeIdentityHtml(_judge.role || '팀장');
 

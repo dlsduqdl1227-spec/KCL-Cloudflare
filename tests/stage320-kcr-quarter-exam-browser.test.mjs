@@ -57,5 +57,13 @@ test('a direct question link shows a protected entry; admin exam view never fetc
     const loads=actions.filter(a=>a==='getKcrClassManagement').length;
     await guest.reload();await guest.locator('#class-login-name').waitFor();assert.equal(actions.filter(a=>a==='getKcrClassManagement').length,loads);
     await guest.getByRole('button',{name:'문제·운영 보기',exact:true}).click();await guest.locator('#class-bank-review .class-bank-question').first().waitFor();assert.equal(await guest.locator('#class-bank-review .class-bank-question').count(),25);assert.equal(api.messages.length,0);
+    const page=await qa.page(390,850);
+    for(const [code,phone] of [['MOB','01032000022'],['KCR','01032000023']]){
+      const name=code+' QA 팀장';
+      await api.ok('upsertOperatorAccount',{accountType:'TEAMLEAD',name,phone,access:code,role:'대회팀장'},api.actor);
+      const lead=await api.ok('judgeLogin',name,phone,'');
+      await page.goto(qa.origin+'/assessment/');await page.evaluate(actor=>{_judge=actor;loadTeamPanel();},lead);await page.locator('#pTeam.active').waitFor();
+      assert.equal(await page.locator('#kcr-team-class-link').isVisible(),code==='KCR');
+    }
   }finally{await qa.close();api.close();}
 });
