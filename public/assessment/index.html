@@ -4138,9 +4138,7 @@ function routeAfterLiveAuthorityChange_(oldActor, newActor, code) {
   var activePanel = document.querySelector('.panel.active');
   var homeVisible = activePanel && ['pAdmin','pTeam','pSelect'].indexOf(activePanel.id) >= 0;
   if (lostActiveAccess || homeVisible || activeEvalAffected) {
-    if (isAdminRole()) loadAdminPanel();
-    else if (isTeamLeaderRole()) loadTeamPanel();
-    else loadSelectPanel();
+    loadAssessmentHome_();
   }
 }
 function refreshRegistryLiveState_(force) {
@@ -5052,6 +5050,9 @@ function requestedCompetitionCode_() {
   } catch(e) {}
   return '';
 }
+function isTeamEntry_() {
+  return new URLSearchParams(window.location.search).get('team') === '1';
+}
 function judgeEntryUrl_(cfg) {
   var code = String(cfg && cfg.code || '').trim().toUpperCase();
   var url = new URL('/assessment/', window.location.origin);
@@ -5769,9 +5770,7 @@ function doLogin() {
         else localStorage.removeItem('kclAdminActor');
       } catch(e) {}
       startRegistryLiveSync_();
-      if (isAdminRole()) loadAdminPanel();
-      else if (isTeamLeaderRole()) loadTeamPanel();
-      else loadSelectPanel();
+      loadAssessmentHome_();
       }).catch(function(err){toast(err.message||'로그인에 실패했습니다',true);});
     })
     .withFailureHandler(function(err) {
@@ -6017,7 +6016,16 @@ function clearAdminRoleOverride_(code) {
   code = String(code || '').toUpperCase();
   if (code && _adminRoleOverride) delete _adminRoleOverride[code];
 }
-function adminHomePanel_() { return isAdminRole() ? 'pAdmin' : (isTeamLeaderRole() ? 'pTeam' : 'pSelect'); }
+function adminHomePanel_() {
+  if (isTeamEntry_()) return 'pTeam';
+  return isAdminRole() ? 'pAdmin' : (isTeamLeaderRole() ? 'pTeam' : 'pSelect');
+}
+function loadAssessmentHome_() {
+  var panel = adminHomePanel_();
+  if (panel === 'pAdmin') loadAdminPanel();
+  else if (panel === 'pTeam') loadTeamPanel();
+  else loadSelectPanel();
+}
 function goHomePanel_() {
   hideEval();
   showPanel(adminHomePanel_());
@@ -6459,20 +6467,29 @@ function teamSaveCompetitionConfig(cfg) {
 // ══════════════════════════════════════════
 function loadTeamPanel() {
   _adminRoleOverride = {};
+  var requestedCode = isTeamEntry_() ? requestedCompetitionCode_() : null;
+  var wrap = document.getElementById('team-comp-list');
+  wrap.replaceChildren();
   var classLink=document.getElementById('kcr-team-class-link');
-  if(classLink){classLink.hidden=!isTeamLeaderForCode_('KCR');classLink.style.display=classLink.hidden?'none':'';}
+  if(classLink){classLink.hidden=!isTeamLeaderForCode_('KCR')||(requestedCode!==null&&requestedCode!=='KCR');classLink.style.display=classLink.hidden?'none':'';}
   document.getElementById('team-sub').innerHTML =
     judgeIdentityHtml(_judge.role || '팀장');
 
   showOverlay();
-  google.script.run
+  var run = google.script.run
     .withSuccessHandler(function(res) {
       hideOverlay();
-      if (!res || !res.success) { toast((res && res.message) || '설정을 불러오지 못했습니다', true); showPanel('pTeam'); return; }
+      if (!res || !res.success) {
+        if (requestedCode !== null) wrap.textContent = (res && res.message) || '담당 대회 설정을 불러오지 못했습니다.';
+        else toast((res && res.message) || '설정을 불러오지 못했습니다', true);
+        showPanel('pTeam');
+        return;
+      }
       _configs = res.configs || [];
-      var wrap = document.getElementById('team-comp-list');
-      wrap.innerHTML = '';
       var activeConfigs = filterConfigsByAccessAll_(_configs);
+      if (requestedCode !== null) activeConfigs = activeConfigs.filter(function(c) {
+        return String(c.code).toUpperCase() === requestedCode && isTeamLeaderForCode_(requestedCode);
+      });
       if (activeConfigs.length === 0) {
         wrap.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px;font-size:14px">담당 대회가 없습니다.<br>운영탭의 담당대회 열을 확인해주세요.</p>';
       } else {
@@ -6603,8 +6620,9 @@ function loadTeamPanel() {
       }
       showPanel('pTeam');
     })
-    .withFailureHandler(function(err){ hideOverlay(); toast('설정을 불러오지 못했습니다: ' + ((err && err.message) || err || ''), true); showPanel('pTeam'); })
-    .getConfig();
+    .withFailureHandler(function(err){ hideOverlay(); toast('설정을 불러오지 못했습니다: ' + ((err && err.message) || err || ''), true); showPanel('pTeam'); });
+  if (requestedCode === null) run.getConfig();
+  else run.getAdminConsoleData(adminActorPayload_(), requestedCode);
 }
 
 // ══════════════════════════════════════════
@@ -20629,9 +20647,7 @@ function bootAdminCenterEntry_() {
           });
           showPanel('pLogin'); toast((res && res.message) || '로그인 유지 시간이 만료되었습니다. 다시 로그인해주세요.', true); return;
         }
-        if (isAdminRole()) loadAdminPanel();
-        else if (isTeamLeaderRole()) loadTeamPanel();
-        else loadSelectPanel();
+        loadAssessmentHome_();
       })
       .withFailureHandler(function(){
         clearTimeout(timer);

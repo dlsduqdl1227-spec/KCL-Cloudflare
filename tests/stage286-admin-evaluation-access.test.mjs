@@ -9,6 +9,34 @@ const token=actor=>({judgeToken:actor.judgeToken});
 const raw=(api,action,...args)=>api.handle({action,args}).then(r=>r.json());
 const snapshot=api=>JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all());
 
+test('a scoped team entry loads only the selected competition with verified team authority',async()=>{
+ const api=await createRpcFixture();
+ let qa;
+ try{
+  await api.rpc('upsertOperatorAccount',{name:'대회 연결 QA',phone:'01088002862',accountType:'TEAMLEAD',role:'대회팀장',access:'MOB,KCR'},api.actor);
+  const actor=await api.rpc('judgeLogin','대회 연결 QA','01088002862');
+  const lead=token(actor);
+  const plain=await api.rpc('getAdminConsoleData',lead);
+  assert.deepEqual(plain.configs.map(row=>row.code).sort(),['KCR','MOB']);
+  const entry=await api.rpc('getAdminConsoleData',lead,'MOB');
+  assert.deepEqual(entry.configs.map(row=>row.code),['MOB']);
+  assert.equal((await raw(api,'getAdminConsoleData',lead,'KBC')).success,false);
+  assert.equal((await raw(api,'getAdminConsoleData',lead,'')).success,false);
+  qa=await createBrowserFixture({apiHandler:api.handle});
+  const page=await qa.page(375);
+  await page.addInitScript(session=>localStorage.setItem('kclAssessmentSession',JSON.stringify(session)),actor);
+  await page.goto(qa.origin+'/assessment/?competition=MOB&team=1');
+  const cards=page.locator('#pTeam.active #team-comp-list [data-paper-code]');
+  await cards.first().waitFor();
+  assert.deepEqual(await cards.evaluateAll(items=>items.map(item=>item.dataset.paperCode)),['MOB']);
+  assert.equal(await page.locator('#kcr-team-class-link').isVisible(),false);
+  await page.goto(qa.origin+'/assessment/?competition=KBC&team=1');
+  await page.locator('#pTeam.active #team-comp-list').getByText('해당 대회의 운영팀장 계정으로 로그인해 주세요.').waitFor();
+  assert.equal(await cards.count(),0);
+  assert.deepEqual(page.qaErrors,[]);
+ }finally{if(qa)await qa.close();api.close();}
+});
+
 test('administrators can inspect all rounds and directly edit and delete existing official records',async()=>{
  const api=await createRpcFixture();
  try{

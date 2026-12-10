@@ -673,7 +673,7 @@ async function dispatch(action, args, env, request) {
     getLoginSecurityStatus: () => getLoginSecurityStatus(env, args[0]),
     setLoginSecurityCode: () => setLoginSecurityCode(env, args[0], args[1]),
     deleteLoginSecurityCode: () => deleteLoginSecurityCode(env, args[0]),
-    getAdminConsoleData: () => getAdminConsoleData(env, args[0]),
+    getAdminConsoleData: () => getAdminConsoleData(env, args[0], args[1]),
     getD1DailyUsage: () => getD1DailyUsage(env, args[0], args[1]),
     getOperationalHealth: () => getOperationalHealth(env, args[0]),
     updateCompetitionAdminSettings: () => updateCompetitionAdminSettings(env, args[0], args[1]),
@@ -2155,11 +2155,16 @@ function filterConfigsForActor_(configs, actor) {
   if (codes.includes('ALL')) return configs || [];
   return (configs || []).filter(c => codes.includes(String(c.code || '').toUpperCase()));
 }
-async function getAdminConsoleData(env, actorArg) {
+async function getAdminConsoleData(env, actorArg, competitionCode) {
   const actor = await getActor(env, actorArg);
   if (!actor || (!hasAdmin(actor) && !hasTeamLead(actor))) return { success: false, message: '관리 권한이 없습니다.' };
+  const code = competitionCode == null ? null : safeStr(competitionCode).trim().toUpperCase();
+  if (code !== null && (!COMPETITION_CODES.includes(code) || !hasManageAccess(actor, code))) {
+    return { success: false, message: '해당 대회의 운영팀장 계정으로 로그인해 주세요.' };
+  }
   const cfg = await getConfig(env);
-  const visibleConfigs = hasAdmin(actor) ? cfg.configs : filterConfigsForActor_(cfg.configs, actor);
+  const visibleConfigs = code === null ? filterConfigsForActor_(cfg.configs, actor) :
+    (cfg.configs || []).filter(competition => competition.code === code);
   return {
     success: true,
     configs: visibleConfigs
