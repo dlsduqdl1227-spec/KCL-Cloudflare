@@ -15,7 +15,7 @@ async function login(api,candidate,cohort='2027-Q1'){
   return {actor:{classToken:'cookie'},cookie:verified.response.headers.get('Set-Cookie').split(';')[0],pending};
 }
 function secretSnapshot(api,attempt){return JSON.parse(api.db.prepare("SELECT payload_json FROM sessions WHERE kind='KCR_CLASS_EXAM_V1' AND json_extract(payload_json,'$.id')=?").get(attempt.id).payload_json);}
-async function answer(api,login,attempt,amount){const snapshot=secretSnapshot(api,attempt);for(let i=0;i<amount;i++)attempt=(await ok(api,'saveKcrClassAnswer',{cohort:attempt.cohort,attemptId:attempt.id,expectedRevision:attempt.revision,questionId:'q'+i,answer:snapshot.questions[i].correct},login.actor,login.cookie)).body.attempt;return attempt;}
+async function answer(api,login,attempt,amount){const snapshot=secretSnapshot(api,attempt);for(const question of snapshot.questions.slice(0,amount))attempt=(await ok(api,'saveKcrClassAnswer',{cohort:attempt.cohort,attemptId:attempt.id,expectedRevision:attempt.revision,questionId:question.id,answer:question.correct},login.actor,login.cookie)).body.attempt;return attempt;}
 
 test('quarter-scoped phone authentication, 25x4-point grading, 30-minute immutable clock and private results preserve every competition',async()=>{
   const api=await createSmsFixture();try{
@@ -45,6 +45,49 @@ test('quarter-scoped phone authentication, 25x4-point grading, 30-minute immutab
     assert.equal((await api.handle({action:'getAdminConsoleData',args:[{judgeToken:self.cookie.split('=')[1]}]},{headers:{Cookie:self.cookie}})).status,200);
     const denied=await(await api.handle({action:'getAdminConsoleData',args:[{judgeToken:self.cookie.split('=')[1]}]},{headers:{Cookie:self.cookie}})).json();assert.equal(denied.success,false,'class session never becomes an operating account');
     assert.equal(JSON.stringify(['scores','participants','operators','competitions'].map(t=>api.db.prepare('SELECT * FROM '+t+' ORDER BY id').all())),before);
+  }finally{api.close();}
+});
+
+test('twenty questions use five points each, keep archived questions and grade prior attempts with their original scale',async()=>{
+  const api=await createSmsFixture();try{
+    const scope={cohort:'2027-Q1'},otherScope={cohort:'2027-Q2'},prior=await configure(api),priorLogin=await login(api,prior);
+    let original=(await ok(api,'startKcrClassExam',scope,priorLogin.actor,priorLogin.cookie)).body.attempt;
+    const originalSnapshot=secretSnapshot(api,original),base=bank(),excludedQuestionIds=['q1','q4','q10','q13','q19'];
+    await ok(api,'saveKcrClassConfiguration',{...otherScope,expectedRevision:0,bank:base,open:false});
+    const otherBefore=(await ok(api,'getKcrClassManagement',otherScope)).body.config;
+    for(const invalid of [['q1'],['q1','q4','q10','q13','missing'],['q1','q4','q10','q13','q13']]){
+      const reply=await call(api,'saveKcrClassConfiguration',{...scope,expectedRevision:1,bank:{...base,excludedQuestionIds:invalid},open:false});
+      assert.equal(reply.body.success,false);
+    }
+    await ok(api,'saveKcrClassConfiguration',{...scope,expectedRevision:1,bank:{...base,excludedQuestionIds},open:false});
+    const saved=(await ok(api,'getKcrClassManagement',scope)).body.config;
+    assert.equal(saved.open,false);assert.deepEqual(saved.questions,base.questions);assert.deepEqual(saved.excludedQuestionIds,excludedQuestionIds);
+    assert.deepEqual((await ok(api,'getKcrClassManagement',otherScope)).body.config,otherBefore);
+    const publicState=(await ok(api,'getKcrClassState',scope,{})).body;
+    assert.equal(publicState.questionCount,20);assert.equal(publicState.open,false);assert.equal(publicState.durationSeconds,1800);
+    assert.doesNotMatch(JSON.stringify(publicState),/"(?:correct|explanation|excludedQuestionIds|score)":/);
+    assert.deepEqual(secretSnapshot(api,original),originalSnapshot);
+    original=await answer(api,priorLogin,original,18);
+    await ok(api,'submitKcrClassExam',{...scope,attemptId:original.id,expectedRevision:original.revision},priorLogin.actor,priorLogin.cookie);
+    assert.equal((await call(api,'saveKcrClassConfiguration',{...scope,expectedRevision:2,open:true})).body.success,false);
+    await ok(api,'saveKcrClassConfiguration',{...scope,expectedRevision:2,bank:base,open:true,reviewConfirmed:true});
+    assert.deepEqual((await ok(api,'getKcrClassManagement',scope)).body.config.excludedQuestionIds,excludedQuestionIds,'an older client editing the same question bank keeps the saved selection');
+    const newer=[];
+    for(const amount of [13,14]){
+      const candidate=(await ok(api,'saveKcrClassCandidate',{...scope,expectedRevision:0,name:'QA '+amount,phone:'010320000'+amount})).body.candidate,self=await login(api,candidate);
+      let attempt=(await ok(api,'startKcrClassExam',scope,self.actor,self.cookie)).body.attempt;
+      assert.deepEqual(attempt.questions.map(q=>q.id),base.questions.filter(q=>!excludedQuestionIds.includes(q.id)).map(q=>q.id));
+      assert.equal(Date.parse(attempt.deadlineAt)-Date.parse(attempt.startedAt),1800000);
+      assert.doesNotMatch(JSON.stringify(attempt),/"(?:correct|explanation|score)":/);
+      attempt=await answer(api,self,attempt,amount);
+      await ok(api,'submitKcrClassExam',{...scope,attemptId:attempt.id,expectedRevision:attempt.revision},self.actor,self.cookie);
+      newer.push(candidate.id);
+    }
+    await ok(api,'saveKcrClassConfiguration',{...scope,expectedRevision:3,bank:{...base,excludedQuestionIds:[]},open:false});
+    const report=(await ok(api,'getKcrClassManagement',scope)).body;
+    assert.deepEqual(report.config.excludedQuestionIds,[]);
+    const scores=[prior.id,...newer].map(id=>{const {score,correct,total,passed}=report.roster.find(c=>c.id===id).attempt.result;return [score,correct,total,passed];});
+    assert.deepEqual(scores,[[72,18,25,true],[65,13,20,false],[70,14,20,true]]);
   }finally{api.close();}
 });
 

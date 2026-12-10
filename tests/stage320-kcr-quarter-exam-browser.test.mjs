@@ -81,3 +81,51 @@ test('a direct question link shows a protected entry; admin exam view never fetc
     }
   }finally{await qa.close();api.close();}
 });
+
+test('the manager can keep five questions in reserve, and a shorter exam shows twenty answer slots',async()=>{
+  const api=await createSmsFixture(),qa=await createBrowserFixture({pagesHeaders:true,apiHandler:api.handle});
+  try{
+    const cohort='2027-Q1',page=await qa.page(390,850);
+    await api.ok('saveKcrClassConfiguration',{cohort,expectedRevision:0,bank,open:false},api.actor);
+    await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);await page.goto(qa.origin+'/kcr-class/?view=questions');
+    await page.getByRole('button',{name:'문항 구성 변경',exact:true}).click();
+    const selection=page.getByRole('dialog',{name:'시험 문항 구성',exact:true}),apply=selection.getByRole('button',{name:'구성 반영',exact:true});
+    assert.equal(await selection.getByRole('checkbox').count(),25);assert.equal(await apply.isDisabled(),true);
+    for(const no of [13,14,17,19,21])await selection.getByRole('checkbox',{name:no+'번 문항 제외',exact:true}).check();
+    assert.equal(await selection.getByRole('status').innerText(),'20문항 사용 · 5문항 보관');
+    for(const width of [320,390,768,1440]){
+      await page.setViewportSize({width,height:850});
+      const box=await selection.boundingBox();assert.ok(box.x>=0&&box.x+box.width<=width);assert.equal((await inspectPage(page)).pageOverflow,false);
+    }
+    await apply.click();
+    await page.getByText('20문항 · 실격 11문항 · 보관 5문항 · 저장 전',{exact:true}).waitFor();
+    assert.equal(await page.locator('#class-bank-review .class-bank-question').count(),20);
+    assert.equal(await page.locator('#class-open').isChecked(),false);
+    await page.getByRole('button',{name:'시험 설정 저장',exact:true}).click();await page.waitForFunction(()=>document.getElementById('class-notice').textContent.startsWith('저장했습니다.'));
+    await page.reload();await page.getByText('20문항 · 실격 11문항 · 보관 5문항',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'1번 문항 수정',exact:true}).click();
+    const editor=page.getByRole('dialog',{name:'1번 문항 수정',exact:true});
+    assert.equal(await editor.getByLabel('문제 번호',{exact:true}).getAttribute('max'),'20');
+    await editor.getByRole('button',{name:'취소',exact:true}).click();
+    const saved=(await api.ok('getKcrClassManagement',{cohort},api.actor)).config;
+    assert.deepEqual(saved.questions,bank.questions);assert.deepEqual(saved.excludedQuestionIds,['q12','q13','q16','q18','q20']);
+    assert.equal(saved.open,false);
+    await api.ok('saveKcrClassConfiguration',{cohort,expectedRevision:saved.revision,open:true,reviewConfirmed:true},api.actor);
+    await api.ok('saveKcrClassCandidate',{cohort,expectedRevision:0,name:'QA 짧은 시험',phone:'01032000031'},api.actor);
+    await page.setViewportSize({width:390,height:850});
+    await page.getByRole('button',{name:'응시 화면 보기',exact:true}).click();
+    await page.locator('#class-login-name').fill('QA 짧은 시험');await page.locator('#class-login-phone').fill('01032000031');
+    await page.getByRole('button',{name:'인증번호 받기',exact:true}).click();await page.locator('#class-login-code').waitFor();await page.locator('#class-login-code').fill(api.lastCode());await page.getByRole('button',{name:'확인하고 접속',exact:true}).click();
+    await page.getByText('객관식 20문항',{exact:true}).waitFor();
+    await page.locator('#class-start').click();await page.locator('#class-exam').waitFor();
+    assert.equal(await page.locator('#class-question-numbers button').count(),20);
+    await page.getByRole('button',{name:'20번 문항',exact:true}).click();
+    assert.equal(await page.locator('#class-question-progress').innerText(),'20 / 20문항');
+    assert.equal(await page.getByRole('button',{name:'다음 문항',exact:true}).isDisabled(),true);
+    assert.equal(await page.locator('#class-answer-count').innerText(),'0 / 20문항 선택');
+    let confirmation='';page.once('dialog',dialog=>{confirmation=dialog.message();});
+    await page.locator('#class-submit').click();await page.locator('#class-submitted').waitFor();assert.match(confirmation,/미응답 20문항/);
+    assert.doesNotMatch(await page.locator('#class-submitted').innerText(),/0점|70점|정답 0/);
+    assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);
+  }finally{await qa.close();api.close();}
+});
