@@ -29,10 +29,24 @@ test('manager workflow reviews a private question file, keeps quarters independe
   try{
     const page=await qa.page(390,1000);await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);await page.goto(qa.origin+'/admin/');await page.getByRole('link',{name:'KCR 시험 문제',exact:true}).click();
     await page.getByText('등록된 문제가 없습니다',{exact:true}).waitFor();assert.equal(await page.locator('#class-tab-config').getAttribute('aria-pressed'),'true');assert.equal(await page.locator('#class-candidate-panel').isVisible(),false);
-    await page.locator('#class-bank-file').setInputFiles({name:'QA-private-bank.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bank))});await page.getByRole('button',{name:'1번 문항 수정',exact:true}).click();await page.locator('.kcl-mfa-dialog').getByLabel('문제',{exact:true}).fill('QA 수정한 규정 문항');await page.locator('.kcl-mfa-dialog').getByRole('button',{name:'수정 반영',exact:true}).click();
+    await page.locator('#class-bank-file').setInputFiles({name:'QA-private-bank.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bank))});await page.getByRole('button',{name:'1번 문항 수정',exact:true}).click();
+    const editor=page.getByRole('dialog',{name:'1번 문항 수정',exact:true}),position=editor.getByLabel('문제 번호',{exact:true});
+    assert.equal(await position.inputValue(),'1');
+    await position.fill('26');await editor.getByRole('button',{name:'수정 반영',exact:true}).click();assert.equal(await editor.isVisible(),true,'an out-of-range number does not change the draft');
+    await position.fill('3');await editor.getByLabel('문제',{exact:true}).fill('QA 수정한 규정 문항');await editor.getByLabel('정답',{exact:true}).selectOption('2');await editor.getByLabel('운영진용 해설',{exact:true}).fill('QA 수정한 해설');
+    await editor.getByRole('button',{name:'수정 반영',exact:true}).click();
+    const question=page.locator('#class-bank-review .class-bank-question').nth(2);
+    assert.match(await question.locator('summary').innerText(),/03[\s\S]*QA 수정한 규정 문항/);
+    assert.match(await question.locator('.class-question-explanation').innerText(),/해설: QA 수정한 해설/);
+    assert.equal((await api.ok('getKcrClassManagement',{cohort:'2027-Q1'},api.actor)).config.questions.length,0,'moving a question only edits the draft until explicit save');
     assert.equal(await page.locator('#class-open').isChecked(),false);
     await page.getByRole('button',{name:'시험 설정 저장',exact:true}).click();await page.waitForFunction(()=>document.getElementById('class-notice').textContent.startsWith('저장했습니다.'));
-    assert.equal((await api.ok('getKcrClassManagement',{cohort:'2027-Q1'},api.actor)).config.open,false,'saving a question draft must not open the exam');
+    const stored=(await api.ok('getKcrClassManagement',{cohort:'2027-Q1'},api.actor)).config;
+    assert.equal(stored.open,false,'saving a question draft must not open the exam');
+    assert.deepEqual(stored.questions.slice(0,3).map(item=>item.id),['q1','q2','q0']);
+    assert.equal(stored.questions[2].correct,2);assert.equal(stored.questions[2].explanation,'QA 수정한 해설');
+    await page.reload();await question.locator('summary').waitFor();
+    assert.match(await question.locator('summary').innerText(),/QA 수정한 규정 문항/);
     await page.locator('#class-tab-roster').click();await page.getByRole('button',{name:'응시자 추가',exact:true}).click();await page.locator('#class-new-name').fill('QA 응시자');await page.locator('#class-new-phone').fill('01032000001');await page.locator('#class-new-affiliation').fill('QA 소속');await page.getByRole('button',{name:'응시자 저장',exact:true}).click();await page.locator('#class-roster .class-person').waitFor();
     assert.equal(api.messages.length,0,'opening a class or registering a candidate never sends messages');
     await page.locator('#class-tab-config').click();

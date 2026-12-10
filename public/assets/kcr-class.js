@@ -139,21 +139,46 @@
         if(q.correct===i)option.appendChild(node('strong','정답','class-correct-label'));options.appendChild(option);
       });
       var revise=button('문제 수정',function(){editBankQuestion(index,revise);});revise.setAttribute('aria-label',(index+1)+'번 문항 수정');
-      inner.append(options,node('p','근거: '+q.source,'mc-muted'));if(q.explanation)inner.appendChild(node('p',q.explanation,'mc-muted'));
+      inner.append(options,node('p','근거: '+q.source,'mc-muted'));
+      if(q.explanation)inner.appendChild(node('p','해설: '+q.explanation,'class-question-explanation'));
       inner.appendChild(revise);details.append(summary,inner);item.appendChild(details);list.appendChild(item);
     });
   }
   function editBankQuestion(index,opener){
     if(!management)return;var questions=bank?.questions||management.config.questions,q=questions[index];if(!q)return;
+    var editingCohort=cohort();
     var dialog=node('dialog',undefined,'kcl-mfa-dialog class-question-editor'),form=document.createElement('form'),editError=node('p','','class-inline-error');editError.setAttribute('role','alert');dialog.setAttribute('aria-label',(index+1)+'번 문항 수정');dialog.append(node('h2',(index+1)+'번 문항 수정'),node('p','저장 후 시작하는 시험부터 적용됩니다.'));
     function field(title,name,value,multi,max){var label=node('label',title),input=document.createElement(multi?'textarea':'input');input.name=name;input.value=value||'';input.maxLength=max||700;input.required=name!=='explanation';label.appendChild(input);form.appendChild(label);return input;}
+    var number=field('문제 번호','position',String(index+1),false);
+    number.type='number';number.min='1';number.max=String(questions.length);number.step='1';number.inputMode='numeric';number.setAttribute('aria-describedby','class-question-position-help');
+    var help=node('p','번호를 바꾸면 해당 위치로 이동하고, 사이에 있는 문제는 자동으로 순서가 바뀝니다.','mc-muted');help.id='class-question-position-help';form.appendChild(help);
     field('문제','prompt',q.prompt,true,1500);q.choices.forEach(function(text,i){field('선택지 '+(i+1),'choice'+i,text,false,700);});
-    var correctLabel=node('label','정답'),correct=document.createElement('select');correct.name='correct';q.choices.forEach(function(_,i){correct.add(new Option((i+1)+'번',String(i)));});correct.value=String(q.correct);correctLabel.appendChild(correct);form.appendChild(correctLabel);
+    var correctLabel=node('label'),correctText=node('span','정답'),correct=document.createElement('select');correctText.id='class-question-correct-label';correct.name='correct';correct.setAttribute('aria-labelledby',correctText.id);q.choices.forEach(function(_,i){correct.add(new Option((i+1)+'번',String(i)));});correct.value=String(q.correct);correctLabel.append(correctText,correct);form.appendChild(correctLabel);
     field('분류','category',q.category,false,60);field('규정 근거','source',q.source,false,200);field('운영진용 해설','explanation',q.explanation,true,1500);
     var actions=node('div',undefined,'mc-actions'),save=node('button','수정 반영'),cancel=button('취소',close);save.type='submit';actions.append(save,cancel);form.append(editError,actions);dialog.appendChild(form);
     function close(){dialog.close();dialog.remove();if(opener?.isConnected)opener.focus();}
-    form.onsubmit=function(event){event.preventDefault();var choices=Array.from({length:4},(_,i)=>form.elements['choice'+i].value.trim());if(choices.some(v=>!v)||new Set(choices).size!==4){editError.textContent='선택지 4개를 서로 다르게 입력해주세요.';return;}if(!bank)bank={format:'KCR_CLASS_QUESTION_BANK',version:1,source:management.config.source,questions:JSON.parse(JSON.stringify(management.config.questions))};bank.questions[index]=Object.assign({},q,{prompt:form.elements.prompt.value.trim(),choices,correct:Number(correct.value),category:form.elements.category.value.trim(),source:form.elements.source.value.trim(),explanation:form.elements.explanation.value.trim()});configDirty=true;$('class-reviewed').checked=false;showBank(bank.questions,index);close();$('class-exam-settings').open=true;$('class-bank-review').children[index].querySelector('summary').focus();notice('수정한 문제를 반영했습니다. 시험 설정에서 저장해주세요.');};
-    dialog.addEventListener('cancel',function(event){event.preventDefault();close();});document.body.appendChild(dialog);dialog.showModal();form.elements.prompt.focus();
+    form.onsubmit=function(event){
+      event.preventDefault();
+      var current=bank?.questions||management?.config.questions,position=number.valueAsNumber;
+      if(!management||editingCohort!==cohort()||current?.[index]?.id!==q.id){
+        editError.textContent='분기 또는 문제 목록이 바뀌었습니다. 창을 닫고 다시 열어주세요.';return;
+      }
+      if(!Number.isInteger(position)||position<1||position>current.length){
+        editError.textContent='문제 번호는 1~'+current.length+' 사이의 정수로 입력해주세요.';return;
+      }
+      var choices=Array.from({length:4},(_,i)=>form.elements['choice'+i].value.trim()),prompt=form.elements.prompt.value.trim();
+      if(!prompt||choices.some(v=>!v)||new Set(choices).size!==4){editError.textContent='문제와 서로 다른 선택지 4개를 입력해주세요.';return;}
+      var updated=Object.assign({},q,{prompt,choices,correct:Number(correct.value),category:form.elements.category.value.trim(),source:form.elements.source.value.trim(),explanation:form.elements.explanation.value.trim()});
+      if(!bank)bank={format:'KCR_CLASS_QUESTION_BANK',version:1,source:management.config.source,questions:current.slice()};
+      // Keep the stored question identity. Only its position in new attempts changes.
+      bank.questions.splice(index,1);
+      bank.questions.splice(position-1,0,updated);
+      configDirty=true;$('class-reviewed').checked=false;
+      showBank(bank.questions,position-1);close();$('class-exam-settings').open=true;
+      $('class-bank-review').children[position-1].querySelector('summary').focus();
+      notice((position===index+1?'문제를 수정했습니다.':(index+1)+'번 문제를 '+position+'번으로 옮겼습니다.')+' 시험 설정 저장을 눌러 반영하세요.');
+    };
+    dialog.addEventListener('cancel',function(event){event.preventDefault();close();});document.body.appendChild(dialog);dialog.showModal();number.focus();
   }
   async function loadManagement(){
     var requested=cohort(),revision=contextRevision,result=success(await rpc('getKcrClassManagement',{cohort:requested}));if(requested!==cohort()||revision!==contextRevision||!state?.canManage||!managerTabs.includes(tab))return;management=result;var cfg=management.config;

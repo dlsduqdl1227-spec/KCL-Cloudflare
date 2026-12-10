@@ -29,10 +29,16 @@ test('quarter-scoped phone authentication, 25x4-point grading, 30-minute immutab
     assert.doesNotMatch(JSON.stringify(attempt),/"(?:correct|explanation|score|result)":/);
     const originalId=attempt.id,startedAt=attempt.startedAt;attempt=await answer(api,self,attempt,18);
     const repeated=(await ok(api,'startKcrClassExam',scope,self.actor,self.cookie)).body.attempt;assert.equal(repeated.id,originalId);assert.equal(repeated.startedAt,startedAt);
-    await ok(api,'saveKcrClassConfiguration',{...scope,expectedRevision:1,bank:bank(1),open:true,reviewConfirmed:true});
+    const originalQuestions=secretSnapshot(api,attempt).questions,newBank=bank(1);
+    newBank.questions.splice(2,0,newBank.questions.shift());
+    await ok(api,'saveKcrClassConfiguration',{...scope,expectedRevision:1,bank:newBank,open:true,reviewConfirmed:true});
+    assert.deepEqual(secretSnapshot(api,attempt).questions,originalQuestions,'reordering or changing answers preserves a running attempt');
     const submitted=(await ok(api,'submitKcrClassExam',{...scope,attemptId:attempt.id,expectedRevision:attempt.revision},self.actor,self.cookie)).body;
     assert.equal(submitted.attempt.status,'SUBMITTED');assert.doesNotMatch(JSON.stringify(submitted),/"(?:correct|explanation|score|result)":/);
     const report=(await ok(api,'getKcrClassManagement',scope)).body;assert.equal(report.roster[0].attempt.result.score,72);assert.equal(report.roster[0].attempt.result.passed,true,'18/25 clears a 70-point cutoff');
+    const newer=(await ok(api,'saveKcrClassCandidate',{...scope,expectedRevision:0,name:'QA 다음 응시자',phone:'01032000004'})).body.candidate,newLogin=await login(api,newer);
+    const nextAttempt=(await ok(api,'startKcrClassExam',scope,newLogin.actor,newLogin.cookie)).body.attempt;
+    assert.deepEqual(nextAttempt.questions.slice(0,3).map(item=>item.id),['q1','q2','q0'],'new attempts receive the reordered questions');
     const late=(await ok(api,'saveKcrClassAnswer',{...scope,attemptId:attempt.id,expectedRevision:submitted.attempt.revision,questionId:'q24',answer:0},self.actor,self.cookie)).body;assert.equal(late.attempt.answers.q24,undefined);
     for(const action of ['getKcrClassManagement','saveKcrClassConfiguration','saveKcrClassAssessment','previewKcrClassMessages'])assert.equal((await call(api,action,scope,self.actor,self.cookie)).body.success,false);
     assert.equal((await call(api,'getKcrClassState',{cohort:'2027-Q2'},self.actor,self.cookie)).body.candidate,null);
