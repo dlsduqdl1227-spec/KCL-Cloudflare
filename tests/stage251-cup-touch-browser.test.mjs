@@ -19,8 +19,9 @@ try{
   await page.locator('#kcr-station-grid [data-station-id=stable-b]').click();
   await page.evaluate(()=>{window.__testCups=structuredClone(_cupping.cups);});
   assert.deepEqual(await page.locator('#cupping-attr-tabs .attr-tab').allTextContents(),[
-   'Flavor(플레이버)','Aftertaste(에프터테이스트)','Acidity(산미)','Sweetness(단맛) ×2','Mouthfeel(마우스필)','Overall(오버롤)','전체 코멘트'
+   'Flavor','Aftertaste','Acidity','Sweetness','Mouthfeel','Overall','코멘트'
   ]);
+  assert.equal(await page.locator('#cupping-attr-tabs [data-attr=sweetness]').getAttribute('aria-label'),'Sweetness(단맛) ×2');
   for(const count of [1,20,6,7,8,9]){
    await page.evaluate(count=>{
     _cupping.cups=Array.from({length:count},(_,i)=>structuredClone(__testCups[i%__testCups.length]));

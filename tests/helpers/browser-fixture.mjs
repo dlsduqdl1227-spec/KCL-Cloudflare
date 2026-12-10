@@ -77,6 +77,13 @@ export async function createBrowserFixture(options = {}) {
   };
 }
 
+// Real transitional logins are collapsed after the email form is available.
+export async function openLegacyLogin(page) {
+  const disclosure=page.locator('.kcl-legacy-login');
+  await disclosure.waitFor();
+  if(!await disclosure.evaluate(el=>el.open))await disclosure.locator(':scope > summary').click();
+}
+
 // Follow the same competition selector and tabs as the production operations console.
 export async function selectOperationsCompetition(page,code,section='run') {
   await page.locator('#admin-workspace-competition button[data-kcl-code="'+code+'"]').click();

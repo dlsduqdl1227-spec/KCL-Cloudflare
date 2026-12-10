@@ -130,6 +130,7 @@ const browserNativeCalls = new Set([
   "getTime",
   "getTracks",
   "getUserMedia",
+  "saveActor", // KCLAccount browser session helper, not a server call.
 ]);
 const publicRpcCalls = Array.from(
   publicHtml.matchAll(

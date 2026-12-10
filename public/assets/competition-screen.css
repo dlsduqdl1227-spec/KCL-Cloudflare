@@ -69,6 +69,8 @@
   .kcac-milk-choice-btn.locked-selected{background:var(--kcl-success-paper);color:var(--kcl-success-ink);border-color:#669681;box-shadow:none}
   .kcac-milk-choice-btn.locked-selected small{color:var(--kcl-success-ink)}
   .kcac-overall-guide-milk,.kcac-pattern-assignment-card.current b::after,.kcac-leaf-entry-title,.kcac-leaf-entry-help{color:var(--kcl-warning-ink)}
+  .kcac-smart-group-positive .cat-btn-s{color:#903940;border-color:#bc7880}
+  .kcac-smart-group-refinement .cat-btn-s{color:#474473;border-color:#8b86ad}
   .kcac-leaf-entry{border-color:#ad782a!important;background:var(--kcl-warning-paper)!important;box-shadow:none}
   .kcac-leaf-entry input{background:var(--kcl-shell-paper)!important;color:var(--kcl-shell-ink)!important;border-color:#ad782a!important}
   .kcac-leaf-entry.is-complete{background:var(--kcl-success-paper)!important;border-color:#669681!important;box-shadow:none}
@@ -133,6 +135,7 @@
   #pResult :is(.result-affil,.comment-label,.smart-tag-title,.intro-text,.tie-rule,.rank-box small,.score-item-sub,.no-score,.competition-combined-meta,.score-card-meta,.pdf-note){color:var(--kcl-shell-muted)}
   #pResult :is(.comment-text,.smart-tag-label,.score-item-val,.total-score,.judge-name,.intro-title,.rank-box b,.summary-scope){color:var(--kcl-shell-ink)}
   #pResult :is(.ikrc-score-unit-note,#admin-preview-notice,.total-score > span){color:var(--kcl-shell-muted)!important}
+  #pResult .score-item-val .unit{color:var(--kcl-shell-muted)}
   #pResult :is(.smart-tag-box,.no-score,.report-intro){background:var(--kcl-shell-paper);border-color:var(--kcl-shell-line)}
   #pResult :is(.smart-tag-chip,.report-label,.round-badge,.reviewed-pill){background:var(--kcl-shell-tint);color:var(--kcl-shell-ink);border-color:var(--kcl-shell-line)}
   #pResult :is(.smart-tag-row,.score-card-header){border-color:var(--kcl-shell-line)}

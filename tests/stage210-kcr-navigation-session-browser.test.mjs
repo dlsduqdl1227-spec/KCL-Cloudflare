@@ -68,6 +68,7 @@ try {
   }
   const page=await qa.page(390);
   await page.goto(qa.origin+'/assessment/');
+  await page.locator('.kcl-legacy-login > summary').click();
   await page.locator('#inp-name').fill(judges[1].name);
   await page.locator('#inp-phone').fill(judges[1].phone);
   await page.locator('#judge-login-button').click();

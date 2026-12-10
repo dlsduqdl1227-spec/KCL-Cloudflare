@@ -1,0 +1,72 @@
+/* Shared account controls use the same shell palette as the competition hubs. */
+.kcl-credential-entry,.kcl-account-layout{color:var(--kcl-shell-ink,#252423)}
+.kcl-account-layout [hidden],.kcl-credential-entry[hidden],.kcl-credential-entry [hidden],.kcl-legacy-login[hidden]{display:none!important}
+.kcl-account-layout{width:min(100% - 32px,720px);margin:30px auto 56px}
+.kcl-account-layout h1{font-size:clamp(26px,5vw,38px);letter-spacing:-.035em;margin:0 0 9px}
+.kcl-account-layout h2{font-size:19px;letter-spacing:-.025em;margin:0 0 8px}
+.kcl-account-layout p,.kcl-credential-note{font-size:14px;line-height:1.6;color:var(--kcl-shell-muted,#595750);margin:0 0 14px;overflow-wrap:anywhere}
+.kcl-credential-entry form,.kcl-account-card form,.kcl-account-dialog form{display:grid;gap:10px}
+.kcl-credential-entry .kcl-login-field,.kcl-account-field{display:grid;gap:5px;min-width:0}
+.kcl-credential-entry label,.kcl-account-field label{font-weight:650;font-size:14px;color:inherit;line-height:1.4}
+.kcl-credential-entry input,.kcl-account-field input{
+  box-sizing:border-box;width:100%;max-width:100%;min-height:48px;margin:0;padding:10px 12px;
+  border-radius:9px;border:1px solid #cbc9c3;background:#fff;color:#252423;font:inherit;font-size:16px;
+}
+.kcl-credential-entry input:focus,.kcl-account-field input:focus{
+  outline:2px solid #74706a;outline-offset:2px
+}
+.kcl-credential-entry button,.kcl-account-card button,.kcl-account-dialog button,.kcl-account-action{
+  box-sizing:border-box;min-height:44px;padding:9px 13px;border:1px solid transparent;border-radius:9px;
+  color:#fff;background:var(--kcl-shell-action,#262629);text-align:center;font:inherit;font-size:14px;font-weight:700;
+  line-height:1.3;cursor:pointer;text-decoration:none;overflow-wrap:break-word
+}
+.kcl-credential-entry button:disabled,.kcl-account-card button:disabled,.kcl-account-dialog button:disabled{opacity:.55;cursor:not-allowed}
+.kcl-account-secondary,.kcl-account-card button.kcl-account-secondary,.kcl-account-dialog button.kcl-account-secondary{
+  color:#252423;background:#f4f3f0;border-color:#d5d2cb
+}
+.kcl-credential-links,.kcl-account-actions{
+  display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:12px 0 0
+}
+.kcl-credential-links a,.kcl-account-layout a:not(.kcl-account-action){
+  color:var(--kcl-shell-ink,#252423);font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px
+}
+.kcl-credential-links a{display:inline-flex;align-items:center;min-height:44px}
+.kcl-legacy-login{border-top:1px solid #dedbd4;margin:8px 0 0;padding:0 0 2px}
+.kcl-legacy-login summary{min-height:44px;padding:12px 0;cursor:pointer;color:#55514b;font-size:13px;font-weight:650}
+.kcl-account-status{color:#4b4945!important;font-size:14px;margin:8px 0 0!important;line-height:1.55;overflow-wrap:anywhere}
+.kcl-account-status:not(:empty){padding:9px 0}
+.kcl-account-status[data-error=true]{color:#8e2926!important}
+.kcl-account-card{
+  margin:14px 0;padding:clamp(15px,4vw,24px);border:1px solid #ddd9d0;border-radius:16px;background:#fff;
+  box-shadow:0 2px 12px rgba(40,35,24,.035);min-width:0
+}
+.kcl-account-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:10px;background:#eeece7;margin:14px 0}
+.kcl-account-card .kcl-account-tabs button{color:#524f48;background:transparent}
+.kcl-account-card .kcl-account-tabs [aria-pressed=true]{color:#1f1e1d;background:white;border-color:#d6d3ca}
+.kcl-account-list{list-style:none;padding:0;margin:12px 0}
+.kcl-account-list li{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:11px 0;border-top:1px solid #eeeae2
+}
+.kcl-account-list li.needs-approval{grid-template-columns:auto minmax(0,1fr)}
+.kcl-account-list li input[type=checkbox],.kcl-account-check input{
+  width:23px;height:23px;margin:0 4px 0 0;accent-color:#333231;cursor:pointer;flex:none
+}
+.kcl-account-list .row-copy{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.kcl-account-list .row-copy strong{font-size:16px;line-height:1.4}
+.kcl-account-list .row-copy small{font-size:13px;line-height:1.5;color:#59564f}
+.account-row-contact{display:flex;flex-wrap:wrap;gap:1px 8px;min-width:0}
+.account-row-contact>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.account-row-contact .account-row-phone{white-space:nowrap;font-variant-numeric:tabular-nums}
+.kcl-account-list li.empty{display:block;color:#5d5952}
+.kcl-account-check{display:flex;align-items:center;gap:7px;font-size:14px;min-height:44px;cursor:pointer}
+.kcl-account-dialog{
+  background:#fff;color:#252423;border:1px solid #dedad0;border-radius:15px;padding:20px;width:min(calc(100% - 24px),470px);
+  box-sizing:border-box;max-height:calc(100dvh - 24px);margin:auto;overflow:auto
+}
+.kcl-account-dialog::backdrop{background:rgba(31,29,28,.48)}
+.kcl-account-dialog h2{margin-top:0}
+@media(max-width:420px){
+  .kcl-account-layout{width:calc(100% - 24px);margin-top:20px}
+  .kcl-credential-links{column-gap:12px;margin-top:6px}
+  .kcl-account-list li button{padding-inline:8px;font-size:13px}
+}

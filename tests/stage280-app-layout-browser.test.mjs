@@ -25,15 +25,18 @@ try{
  assert.equal(await home.getByRole('link',{name:'코리아커피리그',exact:true}).count(),1);
  assert.equal(await home.getByRole('heading',{level:1}).textContent(),'대회를 선택하세요');
  assert.deepEqual(await home.locator('.home-portal-footer a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['/assessment/','/debriefing/','/admin/']);
- assert.equal(await home.locator('.home-competitions li').count(),7);
+ assert.deepEqual(await home.locator('.home-competitions a:visible').evaluateAll(ns=>ns.map(n=>n.dataset.kclCode)),['KBC','KTCC','MOC','MOB','KCR','IKRC']);
+ assert.equal(await home.locator('.home-competitions [data-kcl-code=KCAC]').isVisible(),false);
+ assert.equal(await home.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).count(),0);
  assert.equal(await home.locator('.home-competitions').isVisible(),true);
  await check(home,'home');
  await home.setViewportSize({width:360,height:800});
- assert.ok(await home.locator('.home-competitions').evaluate(el=>el.getBoundingClientRect().bottom<800),'all seven competitions visible without scrolling on a typical phone');
+ assert.ok(await home.locator('.home-competitions').evaluate(el=>el.getBoundingClientRect().bottom<800),'all six listed competitions are visible without scrolling on a typical phone');
  await home.keyboard.press('Tab');assert.equal(await home.locator('.kcl-skip-link').evaluate(el=>el===document.activeElement),true);
  await home.keyboard.press('Enter');await home.keyboard.press('Tab');assert.equal(await home.locator('.home-competitions a').first().evaluate(el=>el===document.activeElement),true);
  for(const {code} of api.cases){
-  await home.locator('.home-competitions [data-kcl-code="'+code+'"]').click();
+  if(code==='KCAC')await home.goto(qa.origin+'/competition/?comp=KCAC');
+  else await home.locator('.home-competitions [data-kcl-code="'+code+'"]').click();
   await home.locator('#portal-heading[data-kcl-code="'+code+'"]').waitFor();
   assert.equal(await home.locator('#portal-judge').getAttribute('href'),'/assessment/?competition='+code+'&workspace=judge');
   assert.equal(await home.locator('#portal-team').getAttribute('href'),'/assessment/?competition='+code+'&workspace=team');
@@ -61,6 +64,8 @@ try{
  await registry.getByRole('button',{name:'선수·팀 추가',exact:true}).click();await check(registry,'registry-dialog','#registry-editor-dialog');
  const ops=await qa.page();await ops.goto(qa.origin+'/assessment/?admin=1&competition=IKRC');await ops.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
  await ops.locator('#admin-workspace-competition [data-kcl-code=IKRC][aria-pressed=true]').waitFor();
+ await ops.locator('#admin-workspace-competition [data-kcl-code=KCAC]').click();
+ assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=KCAC]').isVisible(),true);
  await ops.locator('#admin-workspace-competition [data-kcl-code=MOB]').click();
  assert.deepEqual(await ops.locator('#admin-comp-list [data-workspace-competition]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.workspaceCompetition)),['MOB']);
  assert.equal(await ops.getByRole('link',{name:'등록·데이터 관리',exact:true}).getAttribute('href'),'/registry/?comp=MOB');
@@ -79,6 +84,14 @@ try{
    stopRegistryLiveSync_();
   },code);
   await check(judge,'judge-'+code);
+  const quick=judge.locator('.eval-wrap.active .evaluation-section-navigation button:visible');
+  if(await quick.count()){
+   const values=()=>judge.locator('.eval-wrap.active input,.eval-wrap.active textarea').evaluateAll(ns=>ns.map(n=>[n.id,n.value,n.checked,n.disabled]));
+   const beforeMove=await values(),tab=quick.last();
+   await tab.click();
+   assert.equal(await tab.getAttribute('aria-current'),'location');
+   assert.deepEqual(await values(),beforeMove,'jumping between evaluation sections must not edit scores, locks or comments');
+  }
  }
  for(const c of api.cases){
   const preview=await api.rpc('getAdminDebriefPreview',c.code,c.units[0],'예선',api.actor),page=await qa.page();await page.goto(qa.origin+'/debriefing/');

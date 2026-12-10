@@ -2,6 +2,7 @@ import {randomBase32,matchTotp,encryptTotpSecret,decryptTotpSecret,recoveryDiges
 import {KCR_CLASS_ACTIONS,runKcrClassAction} from '../../lib/kcr-class.mjs';
 import {smsSettings,normalizeSmsNumber,SMS_DIAGNOSTIC_MESSAGES,submitSolapiMessage,inspectSolapiConnection} from '../../lib/solapi.mjs';
 import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperatorSecurity} from '../../lib/operator-security.mjs';
+import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,accountSessionRecord,linkedOperatorAccount,operatorAccountOnly,runOperatorAccountAction} from '../../lib/operator-accounts.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -45,7 +46,7 @@ let __defaultDataReadyPromise = null;
 const __readRateLimits = new Map();
 const __d1UsageMemoryCache = new Map();
 const RUNTIME_SCHEMA_OBJECTS = [
-  'competitions', 'operators', 'sessions', 'participants', 'scores', 'otps', 'sms_logs', 'rate_limits', 'security_events', 'system_settings',
+  'competitions', 'operators', 'operator_accounts', 'sessions', 'participants', 'scores', 'otps', 'sms_logs', 'rate_limits', 'security_events', 'system_settings',
   'idx_scores_comp', 'idx_scores_comp_id', 'idx_scores_submitter_unit', 'idx_participants_comp', 'idx_operators_phone', 'idx_operators_phone_id',
   'idx_participants_lookup', 'idx_participants_unit', 'idx_participants_comp_phone_id', 'idx_scores_unit', 'idx_otps_lookup', 'idx_sessions_kind', 'idx_sessions_expires_at',
   'idx_sms_logs_comp', 'idx_security_events_action', 'idx_scores_client_submission_unit', 'idx_scores_kcr_evaluation_key', 'idx_scores_final_evaluation_key', 'idx_operators_effective_date',
@@ -140,7 +141,8 @@ function actorCanSeeParticipantIdentity_(actor, code) {
 
 export async function onRequestPost(context) {
   const { request } = context;
-  const env = {...context.env,__kclCookieSession:readOperationalCookie_(request),__kcrClassCookie:readOperationalCookie_(request,'__Host-kcr_class_session')};
+  const env = {...context.env,__kclCookieSession:readOperationalCookie_(request),__kcrClassCookie:readOperationalCookie_(request,'__Host-kcr_class_session'),
+    __kclWaitUntil:typeof context.waitUntil==='function'?promise=>context.waitUntil(promise):null};
   try {
     if (!isTrustedOrigin_(request)) {
       return json({ success: false, message: '허용되지 않은 요청 출처입니다.' }, 403, request);
@@ -439,6 +441,7 @@ async function ensureSchema(db) {
       created_at TEXT,
       updated_at TEXT
     )`,
+    OPERATOR_ACCOUNT_TABLE,
     `CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,
       kind TEXT NOT NULL,
@@ -617,6 +620,25 @@ async function ensureDefaultData(env) {
 }
 
 async function dispatch(action, args, env, request) {
+  if(OPERATOR_ACCOUNT_ACTIONS.includes(action)){
+    const provider=smsSettings(env);
+    return runOperatorAccountAction(action,args,{
+      db:env.DB,ip:clientIp_(request),hash:sha256Hex_,
+      limit:async(key,count,seconds)=>(await authRateLimit_(env,key,count,seconds)).ok,
+      getActor:arg=>getActor(env,arg),hydrate:(name,phone)=>hydrateActorFromOperators_(env,{name,phone}),
+      isAdmin:hasAdmin,isTeam:hasTeamLead,isAdminRow:operatorIsAdminRow_,
+      isSystem:actor=>!!env.KCL_ADMIN_NAME&&!!env.KCL_ADMIN_PHONE&&
+        operatorIdentityKey_(actor.name,actor.phone)===operatorIdentityKey_(env.KCL_ADMIN_NAME,env.KCL_ADMIN_PHONE),
+      operatorType:row=>normalizeAccountType_(row.account_type,row.role),normalizePhone:normalizeSmsNumber,
+      legacyCodeKey:LOGIN_SECURITY_SETTING_KEY,smsReady:provider.ready,
+      proofSecret:mfaMaster_(env)||provider.secret,
+      waitUntil:env.__kclWaitUntil,
+      sms:(...values)=>sendSms_(env,...values),
+      audit:(...values)=>logSecurityEvent_(env,...values),
+      accessAudit:(...values)=>auditOperatorAccess(env.DB,request,...values),
+      createSession:(actor,account)=>createOperatorCredentialSession_(env,actor,account,request)
+    });
+  }
   if(KCR_CLASS_ACTIONS.includes(action)){
     const actor=await getActor(env,args[1]);
     return runKcrClassAction(action,args[0],{
@@ -1206,6 +1228,7 @@ async function buildActorFromOperatorIdentity_(env, name, phone) {
 }
 
 async function adminLogin(env, adminId, password, secretCode, request = null, verificationOnly = false) {
+  if(await operatorAccountOnly(env.DB))return operatorPasswordRequired_();
   adminId = safeStr(adminId);
   password = safeStr(password);
   secretCode = safeStr(secretCode);
@@ -1266,6 +1289,7 @@ async function adminLogin(env, adminId, password, secretCode, request = null, ve
   }
   const actor = await buildActorFromOperatorIdentity_(env, matched.name, matched.phone);
   if (!actor) return { success: false, message: '전체 관리자 권한이 확인되지 않았습니다.' };
+  if(await linkedOperatorAccount(env.DB,actor.name,actor.phone))return operatorPasswordRequired_();
   actor.authMode = configuredPassword ? 'admin-password+secret' : 'compat-phone-password+secret';
   return verificationOnly ? actor : finishFirstFactorLogin_(env,actor,request);
 }
@@ -1318,6 +1342,7 @@ async function logSecurityEvent_(env, action, actorName, target, status, message
 async function getLoginSecurityStatus(env, actorArg) {
   const actor = await getActor(env, actorArg);
   if (!hasAdmin(actor)) return { success:false, message:'전체 관리자 권한이 필요합니다.' };
+  if(await operatorAccountOnly(env.DB))return {success:true,enabled:false,retired:true};
   const setting = await loginSecuritySetting_(env);
   return {
     success:true,
@@ -1329,6 +1354,7 @@ async function getLoginSecurityStatus(env, actorArg) {
 async function setLoginSecurityCode(env, payload, actorArg) {
   const actor = await getActor(env, actorArg);
   if (!hasAdmin(actor)) return { success:false, message:'전체 관리자 권한이 필요합니다.' };
+  if(await operatorAccountOnly(env.DB))return operatorPasswordRequired_();
   const code = safeStr(payload && payload.code);
   const confirmCode = safeStr(payload && payload.confirmCode);
   if (!loginSecurityCodeValid_(code)) return { success:false, message:'보안번호는 숫자 4~8자리로 입력해주세요.' };
@@ -1342,14 +1368,17 @@ async function setLoginSecurityCode(env, payload, actorArg) {
   const actorName = safeStr(actor.name || actor.judgeName || '관리자');
   const savedAt = nowIso();
   const record = JSON.stringify({ version:2, algorithm:LOGIN_SECURITY_HMAC_ALGORITHM, salt:saltHex, hash });
-  await env.DB.prepare('INSERT OR REPLACE INTO system_settings (setting_key, setting_value, updated_at, updated_by) VALUES (?, ?, ?, ?)')
-    .bind(LOGIN_SECURITY_SETTING_KEY, record, savedAt, actorName).run();
+  const written=await env.DB.prepare(`INSERT OR REPLACE INTO system_settings (setting_key, setting_value, updated_at, updated_by)
+    SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM system_settings WHERE setting_key=? AND setting_value='1')`)
+    .bind(LOGIN_SECURITY_SETTING_KEY, record, savedAt, actorName,OPERATOR_ACCOUNT_ONLY).run();
+  if(written.meta?.changes!==1)return operatorPasswordRequired_();
   await logSecurityEvent_(env, previous.enabled ? 'LOGIN_SECURITY_CODE_CHANGED' : 'LOGIN_SECURITY_CODE_CREATED', actorName, 'assessment-login', 'SUCCESS', previous.enabled ? '로그인 보안번호 변경' : '로그인 보안번호 생성');
   return { success:true, enabled:true, updatedAt:savedAt, updatedBy:actorName, message:previous.enabled ? '전체 로그인 보안번호를 변경했습니다.' : '전체 로그인 보안번호를 생성했습니다.' };
 }
 async function deleteLoginSecurityCode(env, actorArg) {
   const actor = await getActor(env, actorArg);
   if (!hasAdmin(actor)) return { success:false, message:'전체 관리자 권한이 필요합니다.' };
+  if(await operatorAccountOnly(env.DB))return operatorPasswordRequired_();
   const actorName = safeStr(actor.name || actor.judgeName || '관리자');
   const previous = await loginSecuritySetting_(env);
   await env.DB.prepare('DELETE FROM system_settings WHERE setting_key=?').bind(LOGIN_SECURITY_SETTING_KEY).run();
@@ -1358,6 +1387,7 @@ async function deleteLoginSecurityCode(env, actorArg) {
 }
 
 async function judgeLogin(env, name, phone, securityCode = '', request = null, verificationOnly = false) {
+  if(await operatorAccountOnly(env.DB))return operatorPasswordRequired_();
   name = safeStr(name); phone = normalizePhone(phone);
   if (!name) return { success: false, message: '이름을 입력해주세요.' };
   if (!phone) return { success: false, message: '연락처를 입력해주세요.' };
@@ -1390,6 +1420,7 @@ async function judgeLogin(env, name, phone, securityCode = '', request = null, v
     await auditOperatorAccess(env.DB,request,'OPERATOR_LOGIN_FAILED','DENIED');
     return {success:false,code:'ADMIN_LOGIN_REQUIRED',message:'관리자 계정은 운영센터의 관리자 아이디·비밀번호·시크릿 코드로 로그인해주세요.'};
   }
+  if(await linkedOperatorAccount(env.DB,name,phone))return operatorPasswordRequired_();
   const primary = admin || bestOperatorRow_(list);
   const highest = bestOperatorRow_(list);
   const primaryType = admin ? 'ADMIN' : normalizeAccountType_(highest && highest.account_type, highest && highest.role);
@@ -1446,6 +1477,16 @@ async function judgeLogin(env, name, phone, securityCode = '', request = null, v
   };
   result.authMode='judge-registration';
   return verificationOnly ? result : finishFirstFactorLogin_(env,result,request);
+}
+function operatorPasswordRequired_(){
+  return {success:false,code:'OPERATOR_PASSWORD_REQUIRED',message:'이메일 아이디와 비밀번호로 로그인해주세요. 팀장은 처음 한 번 기존 명단으로 아이디를 등록할 수 있습니다.'};
+}
+async function createOperatorCredentialSession_(env,actor,account,request){
+  if(env.__kclCookieSession)await env.DB.prepare("DELETE FROM sessions WHERE token=? AND kind IN ('judge','admin')").bind(env.__kclCookieSession).run();
+  const payload={...actor,authMode:'operator-password',operatorCredentialId:account.id,operatorCredentialVersion:account.version};
+  env.__kclSetSession=await issueSession(env,'judge',payload,21600);
+  await auditOperatorAccess(env.DB,request,hasAdmin(actor)?'ADMIN_LOGIN_SUCCESS':'OPERATOR_LOGIN_SUCCESS','SUCCESS',actor.name);
+  return {...payload,success:true,judgeToken:env.__kclSetSession};
 }
 async function issueSession(env, kind, payload, seconds) {
   const token = uuid();
@@ -1537,6 +1578,7 @@ async function finishFirstFactorLogin_(env,actor,request){
 async function getAccountSecurityStatus_(env,actorArg){
   const actor=await getActor(env,actorArg);
   if(!actor||actor._paperEntry)return {success:false,message:'운영 계정으로 다시 로그인해주세요.'};
+  if(actor.operatorCredentialId)return {success:true,enrollmentOpen:false,enabled:false,isAdmin:hasAdmin(actor),actor};
   const credential=await mfaCredential_(env,actor);
   const enrollmentOpen=mfaEnrollmentOpen_(env);
   return {success:true,enrollmentOpen,configured:mfaSmsReady_(env),smsReady:mfaSmsReady_(env),method:credential.record?.enabled?(credential.record.method||'totp'):'sms',maskedPhone:maskPhone_(credential.record?.smsPhone||actor.phone),enabled:!!credential.record?.enabled,enabledAt:credential.record?.enabledAt||'',recoveryCodesRemaining:credential.record?.enabled?credential.record.recoveryHashes.length:0,isAdmin:hasAdmin(actor),reauthenticationRequired:enrollmentOpen&&!await mfaRecentFirstFactor_(env,actor),actor};
@@ -1830,15 +1872,26 @@ async function getActor(env, actor) {
   const rawToken = safeStr(actor.judgeToken || actor.actorToken || '');
   const token = rawToken==='cookie' ? safeStr(env.__kclCookieSession) : rawToken;
   if (token) {
-    const row = await env.DB.prepare('SELECT kind,payload_json FROM sessions WHERE token=? AND expires_at > ?').bind(token, nowIso()).first();
+    const row = await env.DB.prepare(`SELECT s.kind,s.payload_json,
+      (SELECT setting_value FROM system_settings WHERE setting_key=?) AS password_only,
+      (SELECT operator_name FROM operator_accounts WHERE phone=json_extract(s.payload_json,'$.phone') AND state='active') AS linked_name
+      FROM sessions s WHERE s.token=? AND s.expires_at>?`).bind(OPERATOR_ACCOUNT_ONLY,token,nowIso()).first();
     const payload = row ? parseJson(row.payload_json, null) : null;
     if (payload) {
       if(row.kind===PAPER_ENTRY_KIND)return paperEntryActor_(env,payload,token);
       if(!['judge','admin'].includes(row.kind))return null;
-      const credential=await mfaCredential_(env,payload);
-      if((credential.record&&payload.mfaVersion!==credential.record.version)||(!credential.record&&payload.mfaVersion))return null;
+      let account=null;
+      if(payload.operatorCredentialId){
+        // Password changes invalidate prior sessions without touching scores or drafts.
+        account=await accountSessionRecord(env.DB,payload);
+        if(!account)return null;
+      }else{
+        if(row.password_only==='1'||(row.linked_name&&normalizePersonName_(row.linked_name)===normalizePersonName_(payload.name)))return null;
+        const credential=await mfaCredential_(env,payload);
+        if((credential.record&&payload.mfaVersion!==credential.record.version)||(!credential.record&&payload.mfaVersion))return null;
+      }
       const hydrated = await hydrateActorFromOperators_(env, payload);
-      if (hydrated) {
+      if (hydrated && (!account || hasAdmin(hydrated)===(account.kind==='admin'))) {
         // Keep the still-valid token attached. Older session payloads were saved
         // before judgeToken was added, so returning them without a token made
         // follow-up admin calls lose authorization.
@@ -2149,12 +2202,6 @@ function hasAccess(actor, code) {
   return access.includes(String(code || '').toUpperCase());
 }
 
-function filterConfigsForActor_(configs, actor) {
-  if (hasAdmin(actor)) return configs || [];
-  const codes = actorAccessCodes_(actor);
-  if (codes.includes('ALL')) return configs || [];
-  return (configs || []).filter(c => codes.includes(String(c.code || '').toUpperCase()));
-}
 async function getAdminConsoleData(env, actorArg, competitionCode) {
   const actor = await getActor(env, actorArg);
   if (!actor || (!hasAdmin(actor) && !hasTeamLead(actor))) return { success: false, message: '관리 권한이 없습니다.' };
@@ -2163,8 +2210,10 @@ async function getAdminConsoleData(env, actorArg, competitionCode) {
     return { success: false, message: '해당 대회의 운영팀장 계정으로 로그인해 주세요.' };
   }
   const cfg = await getConfig(env);
-  const visibleConfigs = code === null ? filterConfigsForActor_(cfg.configs, actor) :
-    (cfg.configs || []).filter(competition => competition.code === code);
+  const managed = actorManageCodes_(actor);
+  const visibleConfigs = (cfg.configs || []).filter(competition =>
+    managed.includes(competition.code) && (code === null || competition.code === code)
+  );
   return {
     success: true,
     configs: visibleConfigs
@@ -3202,6 +3251,7 @@ async function getRegistryData(env, competitionCode, actorArg) {
   const actor = await getActor(env, actorArg);
   if (!hasAdmin(actor) && !hasTeamLead(actor)) return { success: false, message: '등록 관리 권한이 없습니다.' };
   const code = safeStr(competitionCode).toUpperCase();
+  if (code && code !== 'ALL' && !hasManageAccess(actor, code)) return { success: false, message: '해당 대회 등록 관리 권한이 없습니다.' };
   const parts = await listParticipants(env, code || 'ALL', actorArg);
   const cfg = await getConfig(env);
   const ops = await env.DB.prepare('SELECT * FROM operators ORDER BY id').all();

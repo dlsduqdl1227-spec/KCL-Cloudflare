@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createAllDebriefFixture} from './helpers/all-debrief-fixture.mjs';
-import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
+import {createBrowserFixture,inspectPage,openLegacyLogin} from './helpers/browser-fixture.mjs';
 import {auditTextContrast} from './helpers/contrast-audit.mjs';
 
 const api=await createAllDebriefFixture(),qa=await createBrowserFixture({apiHandler:api.handle,pagesHeaders:true});
@@ -10,9 +10,15 @@ const macros=['competitions','scores','participants','operators'];
 const snapshot=()=>Object.fromEntries(macros.map(t=>[t,api.db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()]));
 const open=async(page,path)=>page.goto(qa.origin+path);
 async function login(page,u){
+ await openLegacyLogin(page);
  await page.locator('#inp-name').fill(u.name);
  await page.locator('#inp-phone').fill(u.phone);
+ assert.match(await page.locator('#inp-phone').inputValue(),/^010-\d{4}-\d{4}$/);
  await page.locator('#judge-login-button').click();
+}
+async function leaveTeamEnrollment(page){
+ await page.waitForURL(url=>url.pathname==='/account/'&&url.searchParams.get('view')==='team');
+ await page.getByRole('link',{name:'돌아가기',exact:true}).click();
 }
 try{
  for(const [accountType,code,role] of [['TEAMLEAD','KCR','대회팀장'],['TEAMLEAD','KBC','대회팀장'],['JUDGE','MOB','센서리 헤드 심사위원']]){
@@ -20,13 +26,22 @@ try{
  }
  await api.rpc('upsertOperatorAccount',{...single,accountType:'TEAMLEAD',access:'KCR',role:'대회팀장'},api.actor);
  for(const code of ['KCR','MOB','KBC','KCAC'])await api.rpc('updateCompetitionAdminSettings',{code,isActive:true,debriefing:code==='MOB',currentRound:'예선'},api.actor);
+ const role=await api.rpc('judgeLogin',mixed.name,mixed.phone);
+ assert.deepEqual((await api.rpc('getAdminConsoleData',role)).configs.map(c=>c.code).sort(),['KBC','KCR']);
+ for(const [action,args] of [['getAdminConsoleData',[role,'MOB']],['getRegistryData',['MOB',role]],['deleteLoginSecurityCode',[role]]]){
+  assert.equal((await (await api.handle({action,args})).json()).success,false,action);
+ }
+ const adminOnly=await (await api.handle({action:'judgeLogin',args:[api.actor.name,api.actor.phone]})).json();
+ assert.equal(adminOnly.code,'ADMIN_LOGIN_REQUIRED');
  const records=snapshot();
  const page=await qa.page(360,850);
  await open(page,'/competition/?comp=KCR');
  await page.locator('#portal-team').click();
  await page.locator('#judge-entry-context').waitFor();
  assert.match(await page.locator('#judge-entry-context').innerText(),/KCR/);
+ assert.equal(await page.locator('#inp-security-code').isVisible(),false);
  await login(page,mixed);
+ await leaveTeamEnrollment(page);
  await page.locator('#team-workspace-title[data-kcl-code=KCR]').waitFor();
  assert.deepEqual(await page.locator('#team-comp-list [data-team-competition]').evaluateAll(ns=>ns.map(n=>n.dataset.teamCompetition)),['KCR']);
  assert.equal(await page.locator('#team-workspace-competition').isVisible(),false);
@@ -54,7 +69,7 @@ try{
  assert.equal(await page.locator('#comp-list .comp-card').count(),1);
  assert.equal(await page.locator('#btn-eval').innerText(),'MOB 헤드 켈리브레이션 입력');
  assert.equal(await page.locator('#btn-calibration').isVisible(),true);
- assert.equal(await page.locator('#judge-class-exam-link').isVisible(),false);
+ assert.equal(await page.locator('#pSelect a[href="/kcr-class/?view=exam"]').count(),0);
  await page.reload();await page.locator('#pSelect.active').waitFor();
  assert.equal(await page.evaluate(()=>_selComp?.code),'MOB');
  // An open, unassigned competition never becomes an evaluation entry point.
@@ -65,6 +80,7 @@ try{
  // A different person must not inherit the prior team's available controls.
  const solo=await qa.page(390,850);
  await open(solo,'/assessment/?competition=MOB&workspace=team');await login(solo,single);
+ await leaveTeamEnrollment(solo);
  await solo.locator('#pTeam.active').waitFor();
  assert.equal(await solo.locator('#team-workspace-competition').isVisible(),false);
  assert.equal(await solo.locator('#team-comp-list [data-team-competition]').count(),0);
@@ -78,6 +94,20 @@ try{
  await player.locator('#public-identity-fields').waitFor();
  assert.equal(await player.locator('#sel-comp').inputValue(),'MOB');
  assert.equal(await player.locator('#debrief-comp-field').isVisible(),false);
+ await player.locator('#inp-phone').fill('01032000001');
+ assert.equal(await player.locator('#inp-phone').inputValue(),'010-3200-0001');
+ // The login form does not display an unused code field, but still honors an
+ // active code until an authenticated administrator deletes that setting.
+ api.env.KCL_LOGIN_SECURITY_PEPPER='fixture-only-security-code-pepper';
+ await api.rpc('setLoginSecurityCode',{code:'4819',confirmCode:'4819'},api.actor);
+ const protectedPage=await qa.page(390,850);
+ await open(protectedPage,'/assessment/?competition=KCR&workspace=team');await login(protectedPage,single);
+ await protectedPage.locator('#inp-security-code').waitFor();
+ await protectedPage.locator('#inp-security-code').fill('4819');
+ await protectedPage.locator('#judge-login-button').click();
+ await leaveTeamEnrollment(protectedPage);
+ await protectedPage.locator('#pTeam.active').waitFor();
+ assert.equal((await api.rpc('deleteLoginSecurityCode',api.actor)).enabled,false);
  for(const p of [page,solo,player]){
   assert.deepEqual(p.qaErrors,[]);
   assert.deepEqual(p.qaMissing,[]);

@@ -76,7 +76,7 @@ for (const id of ["comp", "mNo", "mName", "mPhone", "mAff", "mCup", "mSample", "
 Object.assign(elements.comp, { value: "KBC" });
 Object.assign(elements.mNo, { value: "28" });
 Object.assign(elements.mName, { value: "테스트 선수" });
-Object.assign(elements.mPhone, { value: "01012345678" });
+Object.assign(elements.mPhone, { value: "010-1234-5678" });
 Object.assign(elements.mAff, { value: "테스트 소속" });
 Object.assign(elements.mCup, { value: "28" });
 Object.assign(elements.mDate, { value: "2026-08-19" });
@@ -90,7 +90,7 @@ Object.assign(elements.mCleanup, { value: "19:29~19:35" });
 
 let savedPayload = null;
 const context = {
-  document: { getElementById: id => elements[id] || null },
+  document: { getElementById: id => elements[id] || null, addEventListener() {} },
   editingParticipantId: null,
   editingParticipantOriginal: null,
   actor: { accountType: "ADMIN" },
@@ -102,7 +102,9 @@ const context = {
   setHidden_() {},
   participantRows: [],
 };
+context.window=context;
 vm.createContext(context);
+vm.runInContext(fs.readFileSync(path.join(root, "public/assets/kcl-phone.js"), "utf8"), context);
 vm.runInContext([
   "var PARTICIPANT_SCHEDULE_CODES=['KBC','KTCC','MOC','MOB','KCR','IKRC','KCAC'];",
   functionSource(registry, "participantUsesSchedule_"),
@@ -117,6 +119,7 @@ vm.runInContext([
 
 context.saveOneParticipant();
 assert.equal(savedPayload.competitionCode, "KBC");
+assert.equal(savedPayload.phone, "01012345678");
 assert.equal(savedPayload.competitionDate, "2026-08-19");
 assert.deepEqual(JSON.parse(JSON.stringify(savedPayload.extra)), {
   "roundSchedules": {"본선":{"date":"","day":""},"결선":{"date":"","day":"1"}},

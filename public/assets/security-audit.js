@@ -12,7 +12,12 @@
     ADMIN_ALL_BACKUP_STARTED:'전체 백업 요청',ADMIN_ALL_BACKUP_COMPLETED:'전체 백업 수집 완료',
     MFA_ENABLED:'2단계 인증 설정',MFA_DISABLED:'2단계 인증 해제',MFA_ENROLLMENT_STARTED:'2단계 인증 등록 요청',
     MFA_LOGIN_SUCCESS:'2단계 인증 로그인',MFA_RECOVERY_LOGIN:'복구 코드 로그인',
-    MFA_RECOVERY_ROTATED:'복구 코드 재발급',MFA_VERIFICATION_FAILED:'2단계 인증 실패'
+    MFA_RECOVERY_ROTATED:'복구 코드 재발급',MFA_VERIFICATION_FAILED:'2단계 인증 실패',
+    OPERATOR_ACCOUNT_LOGIN_FAILED:'이메일 로그인 실패',OPERATOR_ACCOUNT_SMS_FAILED:'계정 문자 인증 실패',
+    OPERATOR_SIGNUP_REQUESTED:'운영 계정 가입 요청',OPERATOR_SIGNUP_APPROVED:'운영 계정 가입 승인',
+    OPERATOR_ACCOUNT_ENROLLED:'기존 운영 계정 전환',OPERATOR_PASSWORD_RECOVERED:'문자로 비밀번호 변경',
+    OPERATOR_PASSWORD_CHANGED:'비밀번호 변경',OPERATOR_PASSWORD_RESET_BY_SYSTEM:'시스템 관리자 비밀번호 재설정',
+    OPERATOR_PASSWORD_ONLY_ACTIVATED:'이메일 로그인 전환'
   };
   const number=new Intl.NumberFormat('ko-KR');
   const date=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});

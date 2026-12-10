@@ -82,7 +82,7 @@ assert.match(extractFunction(rpc, "getIkrcCalibrationCupNumbers"), /data\.scope\
 assert.match(extractFunction(rpc, "markIkrcCalibrationChecked"), /data\.checkerKey/);
 assert.match(extractFunction(rpc, "ikrcCalibrationRows_"), /scope\.scope === 'station'/);
 assert.match(extractFunction(rpc, "rowToReviewItem"), /스테이션ID/);
-assert.match(assessment, /커핑 기준: 11g 홀빈 \/ 200g 물 \/ 93℃ \/ 600~700µm/);
+assert.match(assessment, /<summary>커핑·점수 기준<\/summary>[\s\S]*?커핑 기준: 11g 홀빈 · 물 200g · 93℃ · 600~700µm · 4분 브레이킹 · 9~35분 평가/);
 assert.match(extractFunction(assessment, "isIkrcCalibrationMode_"), /isActiveCalibrationMode_/);
 assert.match(extractFunction(assessment, "showIkrcSetup"), /센서리 평균 순위 반영 · 헤드 비교용/);
 assert.match(extractFunction(assessment, "evaluationTeamForSubmit_"), /전체 켈리브레이션팀/);

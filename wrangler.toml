@@ -1,5 +1,6 @@
 name = "kcl-cloudflare"
 compatibility_date = "2025-08-01"
+compatibility_flags = ["nodejs_compat"]
 pages_build_output_dir = "public"
 
 # Keep a bounded CPU safety margin while large live lists are being read.

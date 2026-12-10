@@ -11,12 +11,21 @@ async function custom(page,scope,label){
  assert.equal(await page.locator(scope+' .custom-tag-row').first().isVisible(),false);
  assert.equal(await page.locator(scope+' .kcl-tag-fallback').first().isVisible(),false);
 }
-async function vertical(page,selector){const boxes=await page.locator(selector).evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,align:getComputedStyle(e).textAlign}}));for(let i=0;i<boxes.length;i++){assert.equal(boxes[i].align,'center');assert.ok(boxes[i].height>=44);if(i){assert.ok(boxes[i].y>=boxes[i-1].y+boxes[i-1].height);assert.equal(boxes[i].x,boxes[0].x);}}}
+async function compact(page,selector){
+ const boxes=await page.locator(selector).evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,align:getComputedStyle(e).textAlign};}));
+ assert.ok(boxes.length>=6);
+ assert.ok(new Set(boxes.map(b=>Math.round(b.y))).size<=2,'tabs must fit into no more than two rows');
+ assert.equal(await page.locator(selector).evaluateAll(els=>els.some(e=>e.scrollWidth>e.clientWidth+1)),false,'attribute labels cannot overflow their button');
+ for(let i=0;i<boxes.length;i++){
+  const box=boxes[i];assert.equal(box.align,'center');assert.ok(box.height>=44);
+  if(i){const before=boxes[i-1];assert.ok(box.y>before.y||(box.y===before.y&&box.x>=before.x+before.width));}
+ }
+}
 try{
  for(const width of [320,390,768,1440]){
   const page=await qa.page(width,844);await page.goto(qa.origin+'/assessment/');
   await page.evaluate(()=>{_judge={name:'QA',type:'ADMIN',accountType:'ADMIN',judgeToken:'local'};refreshParticipantAssignmentsForActiveComp_=()=>{};kclMaybeRestoreDraftForActiveEval_=()=>{};_selComp={code:'KCR',name:'KCR',currentRound:'결선',isActive:true};initCuppingEval([201,202],'결선평가','Blending',true,false,{id:'qa',label:'스테이션 1',start:201,end:202});renderLogoSlots();});
-  await vertical(page,'#cupping-attr-tabs .attr-tab');
+  await compact(page,'#cupping-attr-tabs .attr-tab');
   assert.equal(await page.locator('#evalCupping [data-comp-logo=KCR]').count(),1);
   assert.equal(await page.locator('#evalCupping .eval-header img').evaluate(el=>el.complete&&el.naturalWidth>0),true);
   await page.locator('#kcr-sensory-comment-flavor').fill('직접 쓴 원문 유지');
@@ -38,4 +47,4 @@ try{
   assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);await page.close();
  }
 }finally{await qa.close();}
-console.log('Stage260: centered single-column attributes, compact logo, KCR/KBC/MOB direct tags, cup isolation and 320/390/768/1440px passed.');
+console.log('Stage260: visible ordered attribute tabs, compact logo, KCR/KBC/MOB direct tags, cup isolation and 320/390/768/1440px passed.');

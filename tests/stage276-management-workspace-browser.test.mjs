@@ -11,6 +11,7 @@ try{
  await api.rpc('upsertOperatorAccount',{accountType:'JUDGE',name:'KCR 보존',phone:'01089000009',access:'KCR',role:'센서리 심사위원',effectiveDate:'2026-09-15'},api.actor);
  const kcr=JSON.stringify(api.db.prepare("SELECT * FROM operators WHERE access='KCR'").all());
  const page=await qa.page(390,950);await page.goto(qa.origin+'/registry/');
+ await page.locator('.kcl-legacy-login > summary').click();
  await page.locator('#loginName').fill('01099990000');await page.locator('#loginPhone').fill('local-qa-only');await page.locator('#loginSecret').fill('5061');await page.locator('#registry-login-button').click();
  await page.locator('#comp option[value=MOB]').waitFor({state:'attached'});await page.locator('#comp').selectOption('MOB');await page.waitForFunction(()=>participantRows.length===3);
  assert.equal(await page.locator('.logo-chip').count(),0,'decorative competition chips removed');

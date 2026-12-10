@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
+import {createBrowserFixture,inspectPage,openLegacyLogin} from './helpers/browser-fixture.mjs';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 
 const api=await createRpcFixture();
@@ -39,6 +39,7 @@ try {
       assert.equal(await page.locator('.kcl-skip-link').evaluate(el=>el===document.activeElement),true);
       await page.keyboard.press('Enter');
       if(route==='/admin/'||route==='/registry/'){
+        await openLegacyLogin(page);
         await page.locator('#loginName').fill('01099990000');
         await page.locator('#loginPhone').fill('local-qa-only');
         await page.locator('#loginSecret').fill('5061');
@@ -154,6 +155,7 @@ try {
 
   // Authentication failure/retry and the bounded admin authority refresh.
   const auth=await qa.page();await auth.goto(qa.origin+'/assessment/');
+  await openLegacyLogin(auth);
   await auth.evaluate(()=>{
     window.qaCalls=[];
     function runner(ok,fail){return new Proxy({}, {get(t,k){if(k==='withSuccessHandler')return f=>runner(f,fail);if(k==='withFailureHandler')return f=>runner(ok,f);return (...args)=>qaCalls.push({action:k,args,ok,fail});}});}

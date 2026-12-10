@@ -11,7 +11,11 @@ test('phone-only class login, accessible question navigation, draft restore and 
   const api=await createSmsFixture(),qa=await createBrowserFixture({pagesHeaders:true,apiHandler:api.handle});fs.mkdirSync('tmp/stage320-qa',{recursive:true});
   try{
     await configure(api);const page=await qa.page(390,1000);
-    await page.goto(qa.origin+'/');await page.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).click();await page.locator('#class-login-name').fill('QA 응시자');await page.locator('#class-login-phone').fill('01032000001');await page.getByRole('button',{name:'인증번호 받기',exact:true}).click();await page.locator('#class-login-code').waitFor();await page.locator('#class-login-code').fill(api.lastCode());await page.getByRole('button',{name:'확인하고 접속',exact:true}).click();await page.locator('#class-start').waitFor();
+    await page.goto(qa.origin+'/');
+    assert.equal(await page.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).count(),0);
+    await page.getByRole('link',{name:'KCR 코리아 커피 로스팅',exact:true}).click();
+    await page.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).click();
+    await page.locator('#class-login-name').fill('QA 응시자');await page.locator('#class-login-phone').fill('01032000001');await page.getByRole('button',{name:'인증번호 받기',exact:true}).click();await page.locator('#class-login-code').waitFor();await page.locator('#class-login-code').fill(api.lastCode());await page.getByRole('button',{name:'확인하고 접속',exact:true}).click();await page.locator('#class-start').waitFor();
     assert.equal(await page.locator('#class-tabs').isVisible(),false);await page.locator('#class-start').click();await page.locator('#class-exam').waitFor();assert.equal(await page.locator('#class-choices input').count(),4);assert.equal(await page.locator('#class-question-numbers button').count(),25);
     await page.locator('#class-choices input').nth(0).check();await page.waitForFunction(()=>document.getElementById('class-save-state').textContent==='선택한 답안을 저장했습니다.');
     await page.getByRole('button',{name:'다음 문항',exact:true}).click();assert.match(await page.locator('#class-question-text').innerText(),/^2\./);await page.getByRole('button',{name:'1번 문항 · 선택함',exact:true}).click();assert.equal(await page.locator('#class-choices input').nth(0).isChecked(),true);
@@ -65,7 +69,7 @@ test('a direct question link shows a protected entry; admin exam view never fetc
     await configure(api);
     const guest=await qa.page(390,850);await guest.goto(qa.origin+'/kcr-class/?view=questions');await guest.getByRole('link',{name:'관리자 로그인',exact:true}).waitFor();assert.equal(await guest.locator('#class-bank-review li').count(),0);assert.equal(actions.includes('getKcrClassManagement'),false);
     await guest.getByRole('link',{name:'관리자 로그인',exact:true}).click();
-    await guest.locator('#loginName').fill(api.env.KCL_ADMIN_PHONE);await guest.locator('#loginPhone').fill(api.env.KCL_ADMIN_PASSWORD);await guest.locator('#loginSecret').fill(api.env.KCL_ADMIN_SECRET_CODE);await guest.locator('#admin-login-button').click();await guest.locator('#class-bank-review .class-bank-question').first().waitFor();
+    await guest.locator('.kcl-legacy-login > summary').click();await guest.locator('#loginName').fill(api.env.KCL_ADMIN_PHONE);await guest.locator('#loginPhone').fill(api.env.KCL_ADMIN_PASSWORD);await guest.locator('#loginSecret').fill(api.env.KCL_ADMIN_SECRET_CODE);await guest.locator('#admin-login-button').click();await guest.locator('#class-bank-review .class-bank-question').first().waitFor();
     assert.equal(new URL(guest.url()).searchParams.get('view'),'questions');
     await guest.getByRole('button',{name:'응시 화면 보기',exact:true}).click();await guest.locator('#class-login-name').waitFor();assert.equal(await guest.locator('#class-bank-review li').count(),0);assert.equal(await guest.locator('#class-tabs').isVisible(),false);
     const loads=actions.filter(a=>a==='getKcrClassManagement').length;

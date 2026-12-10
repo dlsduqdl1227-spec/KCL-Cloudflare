@@ -28,7 +28,9 @@
  var label=document.createElement('h3');label.className='kcl-context-label';label.textContent='운영할 대회';context.appendChild(label);
  var picker=document.createElement('div');picker.id='admin-workspace-competition';picker.className='kcl-competition-switch';picker.setAttribute('role','group');picker.setAttribute('aria-label','운영할 대회 선택');context.appendChild(picker);
  var note=document.createElement('p');note.className='kcl-context-note';note.setAttribute('role','status');context.appendChild(note);document.getElementById('admin-sub').after(context);
- var security=document.getElementById('login-security-card'),common=document.createElement('details');common.className='workspace-common-settings';var summary=document.createElement('summary');summary.textContent='전체 로그인 보안번호 관리';common.appendChild(summary);common.appendChild(security);panel.appendChild(common);
+ var security=document.getElementById('login-security-card'),common=document.createElement('div');common.className='workspace-common-settings';
+ var manage=document.createElement('a');manage.href='/account/?view=manage&next=%2Fassessment%2F%3Fadmin%3D1';manage.className='kcl-inline-link';manage.textContent='가입 승인·계정 관리';
+ security.hidden=true;common.append(manage,security);panel.appendChild(common);
  document.getElementById('admin-permission-guide').textContent='명단 등록·수정은 등록·데이터 관리에서, 평가 확인·순위·스테이션은 이 화면에서 관리합니다.';
  document.getElementById('admin-tab-run').textContent='평가·결과';document.getElementById('admin-tab-config').textContent='대회 설정';
  panel.querySelectorAll('.admin-footer-actions button').forEach(function(button){if(button.textContent==='등록·데이터 관리')button.remove();else if(button.textContent==='관리 정보 새로고침')button.textContent='새로고침';});

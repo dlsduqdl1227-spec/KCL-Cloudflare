@@ -649,6 +649,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 <script src="/assets/kcr-sensory-tags.js?v=stage264"></script>
 <script src="/assets/debrief-summary.js?v=314"></script>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
+<script src="/assets/kcl-phone.js?v=328"></script>
 <script src="/assets/competition-catalog.js?v=327"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
 <script defer src="/assets/kcl-ui.js?v=213"></script>
@@ -658,7 +659,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=327">
 <link rel="stylesheet" href="/assets/competition-portal.css?v=327">
 <link rel="stylesheet" href="/assets/debrief-layout.css?v=306">
-<link rel="stylesheet" href="/assets/competition-screen.css?v=327">
+<link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 </head>
 <body>
 
@@ -688,8 +689,8 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
   <div id="public-identity-fields" hidden>
     <div class="section-label" id="identity-label">본인 확인</div>
     <input type="text" id="inp-name" placeholder="이름" autocomplete="name" autocapitalize="off">
-    <input type="tel" id="inp-phone" placeholder="연락처 (숫자만)" maxlength="11" inputmode="numeric"
-      autocomplete="tel" oninput="this.value=this.value.replace(/[^0-9]/g,'')" onkeydown="if(event.key==='Enter'&&!event.isComposing)doSendOTP()">
+    <input type="tel" id="inp-phone" data-kcl-phone placeholder="등록된 연락처" inputmode="numeric"
+      autocomplete="tel" onkeydown="if(event.key==='Enter'&&!event.isComposing)doSendOTP()">
     <button class="btn" id="btn-send-otp" onclick="doSendOTP()">인증번호 받기</button>
   </div>
   <div id="admin-preview-box" class="admin-preview-box">
@@ -1085,7 +1086,7 @@ function doSendOTP() {
   var isKtcc = String(comp || '').toUpperCase() === 'KTCC';
   if (!comp) { toast('대회를 선택해주세요', true); return; }
   if (!name) { toast(isKtcc ? '팀명을 입력해주세요' : '이름을 입력해주세요', true); return; }
-  if (phone.length < 10 || phone.length > 11) { toast(isKtcc ? '팀원 연락처를 숫자만 정확히 입력해주세요' : '연락처를 숫자만 정확히 입력해주세요', true); return; }
+  if (phone.length < 10 || phone.length > 11) { toast(isKtcc ? '등록된 팀원 연락처를 확인해주세요' : '등록된 연락처를 확인해주세요', true); return; }
 
   _name = name; _phone = phone; _compCode = comp;
   _requestedDebriefPhase = document.getElementById('sel-phase').value;

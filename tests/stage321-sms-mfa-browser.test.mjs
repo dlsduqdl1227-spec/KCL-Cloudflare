@@ -21,10 +21,10 @@ test('simple SMS setup has no QR/password-manager fields and works at mobile/tab
     assert.equal(api.messages.length,sentBefore);
     assert.equal(api.checks.length,2);
     await page.getByRole('button',{name:'로그아웃',exact:true}).click();
-    await page.locator('#loginName').fill(api.actor.phone);await page.locator('#loginPhone').fill('local-qa-only');await page.locator('#loginSecret').fill('5061');await page.getByRole('button',{name:'관리자 로그인',exact:true}).click();
+    await page.locator('.kcl-legacy-login > summary').click();await page.locator('#loginName').fill(api.actor.phone);await page.locator('#loginPhone').fill('local-qa-only');await page.locator('#loginSecret').fill('5061');await page.getByRole('button',{name:'관리자 로그인',exact:true}).click();
     await page.locator('#kcl-mfa-code').waitFor();await page.locator('#kcl-mfa-code').fill(api.lastCode());await page.locator('.kcl-mfa-dialog').getByRole('button',{name:'로그인 완료',exact:true}).click();await page.locator('#adminMain').waitFor({state:'visible'});
     await page.evaluate(async()=>{await KCLAccount.rpc('logoutSession',[{judgeToken:'cookie'}]);localStorage.clear();});
-    await page.goto(qa.origin+'/registry/');await page.locator('#loginName').fill(api.actor.phone);await page.locator('#loginPhone').fill('local-qa-only');await page.locator('#loginSecret').fill('5061');await page.locator('#registry-login-button').click();await page.locator('#kcl-mfa-code').waitFor();await page.locator('#kcl-mfa-code').fill(api.lastCode());await page.locator('.kcl-mfa-dialog').getByRole('button',{name:'로그인 완료',exact:true}).click();await page.locator('#main').waitFor({state:'visible'});
+    await page.goto(qa.origin+'/registry/');await page.locator('.kcl-legacy-login > summary').click();await page.locator('#loginName').fill(api.actor.phone);await page.locator('#loginPhone').fill('local-qa-only');await page.locator('#loginSecret').fill('5061');await page.locator('#registry-login-button').click();await page.locator('#kcl-mfa-code').waitFor();await page.locator('#kcl-mfa-code').fill(api.lastCode());await page.locator('.kcl-mfa-dialog').getByRole('button',{name:'로그인 완료',exact:true}).click();await page.locator('#main').waitFor({state:'visible'});
     assert.deepEqual(page.qaErrors,[]);assert.deepEqual(page.qaMissing,[]);await page.close();
   }finally{await qa.close();api.close();}
 });

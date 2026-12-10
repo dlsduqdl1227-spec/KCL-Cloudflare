@@ -2024,8 +2024,11 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/shared-sensory-tags.js?v=228"></script>
 <script src="/assets/vendor/qrcode.min.js?v=stage112"></script>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
+<script src="/assets/kcl-phone.js?v=328"></script>
 <script src="/assets/competition-catalog.js?v=327"></script>
 <script src="/assets/account-security.js?v=321"></script>
+<link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
+<script src="/assets/operator-login.js?v=329"></script>
 <script src="/assets/all-competition-backup.js?v=319"></script>
 <script src="/assets/final-evaluation-workflow.js?v=322"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
@@ -2033,7 +2036,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/kcl-ui.js?v=213"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=327">
-<script defer src="/assets/operations-workspace.js?v=327"></script>
+<script defer src="/assets/operations-workspace.js?v=329"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=246">
@@ -2043,7 +2046,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/smart-tag-picker.js?v=260"></script>
 <link rel="stylesheet" href="/assets/multi-cup-navigation.css?v=253">
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
-<link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=260">
+<link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=328">
+<script src="/assets/evaluation-navigation.js?v=328"></script>
 <script src="/assets/operational-health.js?v=259"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
@@ -2054,7 +2058,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=327">
 <link rel="stylesheet" href="/assets/competition-portal.css?v=327">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
-<link rel="stylesheet" href="/assets/competition-screen.css?v=327">
+<link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
 </head>
 <body>
@@ -2115,12 +2119,12 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <a id="judge-entry-context" class="kcl-entry-context" href="/" hidden></a>
   <h2 id="judge-entry-title">심사·운영 로그인</h2>
   <p id="judge-entry-help" style="text-align:center;color:var(--muted);margin-bottom:24px;font-size:13px;line-height:1.6">
-    등록된 이름과 연락처, 관리자가 설정한 보안번호로 로그인해주세요.
+    등록된 이름과 연락처를 입력하세요. 관리자는 운영센터에서 로그인해주세요.
   </p>
-  <form onsubmit="event.preventDefault();doLogin()">
+  <form id="judge-legacy-login" onsubmit="event.preventDefault();doLogin()">
     <div class="kcl-login-field"><label class="kcl-field-label" for="inp-name">이름</label><input type="text" id="inp-name" placeholder="등록된 이름" autocomplete="name"></div>
-    <div class="kcl-login-field"><label class="kcl-field-label" for="inp-phone">연락처</label><input type="tel" id="inp-phone" placeholder="등록된 연락처" inputmode="numeric" autocomplete="tel"></div>
-    <div class="kcl-login-field"><label class="kcl-field-label" for="inp-security-code">보안번호</label><input type="password" id="inp-security-code" placeholder="관리자가 안내한 번호 (설정 시 필수)" inputmode="numeric" maxlength="8" autocomplete="one-time-code" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div>
+    <div class="kcl-login-field"><label class="kcl-field-label" for="inp-phone">연락처</label><input type="tel" id="inp-phone" data-kcl-phone placeholder="등록된 연락처" inputmode="numeric" autocomplete="tel"></div>
+    <div class="kcl-login-field" id="judge-security-field" hidden><label class="kcl-field-label" for="inp-security-code">공통 보안번호</label><input type="password" id="inp-security-code" placeholder="관리자가 안내한 번호" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div>
     <button class="btn" id="judge-login-button" type="submit">로그인</button>
   </form>
 </div>
@@ -2139,7 +2143,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <button class="btn-outline" id="btn-calibration" style="display:none" onclick="goCalibrationResults()">심사 켈리브레이션</button>
   <button class="btn-outline" id="btn-ikrc-seed-vote" style="display:none" onclick="openIkrcSeedToCup_(_selComp)">Seed to Cup 운영 / 결과</button>
   <button class="btn-danger" onclick="doLogout()">로그아웃</button>
-  <a id="judge-class-exam-link" class="kcl-security-link" href="/kcr-class/?view=exam">KCR 이론시험 응시</a>
 </div>
 
 <!-- 3: 관리자 -->
@@ -2421,7 +2424,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <div class="eval-total-val" id="cupping-total">0.00</div>
     </div>
   </div>
-  <div class="kcr-cup-direction">전체 컵 · 현재 평가 중인 컵이 밝게 표시됩니다</div>
+  <div class="kcr-cup-direction">스테이션 컵 순서</div>
   <div class="cup-nav" id="cupping-cup-nav" role="group" aria-label="스테이션 컵 배치 순서"></div>
   <div class="kcr-current-cup">
     <button type="button" class="btn-outline" id="cupping-previous-cup" aria-label="이전 컵" title="이전 컵" onclick="switchCuppingCup(_cupping.currentIdx - 1)">‹</button>
@@ -2432,19 +2435,22 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
     <button type="button" class="btn-outline" id="cupping-next-cup" aria-label="다음 컵" title="다음 컵" onclick="switchCuppingCup(_cupping.currentIdx + 1)">›</button>
   </div>
+  <div class="attr-tabs sensory-attribute-switcher" id="cupping-attr-tabs" role="group" aria-label="평가 항목">
+    <button type="button" class="attr-tab active" aria-label="Flavor(플레이버)" aria-controls="cupping-attr-card" aria-pressed="true" data-attr="flavor" onclick="switchCuppingAttr('flavor')">Flavor</button>
+    <button type="button" class="attr-tab" aria-label="Aftertaste(에프터테이스트)" aria-controls="cupping-attr-card" aria-pressed="false" data-attr="aftertaste" onclick="switchCuppingAttr('aftertaste')">Aftertaste</button>
+    <button type="button" class="attr-tab" aria-label="Acidity(산미)" aria-controls="cupping-attr-card" aria-pressed="false" data-attr="acidity" onclick="switchCuppingAttr('acidity')">Acidity</button>
+    <button type="button" class="attr-tab" aria-label="Sweetness(단맛) ×2" aria-controls="cupping-attr-card" aria-pressed="false" data-attr="sweetness" onclick="switchCuppingAttr('sweetness')">Sweetness</button>
+    <button type="button" class="attr-tab" aria-label="Mouthfeel(마우스필)" aria-controls="cupping-attr-card" aria-pressed="false" data-attr="mouthfeel" onclick="switchCuppingAttr('mouthfeel')">Mouthfeel</button>
+    <button type="button" class="attr-tab" aria-label="Overall(오버롤)" aria-controls="cupping-attr-card" aria-pressed="false" data-attr="overall" onclick="switchCuppingAttr('overall')">Overall</button>
+    <button type="button" class="attr-tab" aria-label="종합 코멘트" aria-controls="cupping-attr-card" aria-pressed="false" data-attr="comment" onclick="switchCuppingAttr('comment')">코멘트</button>
+  </div>
   <div class="eval-content">
-    <div class="attr-tabs" id="cupping-attr-tabs">
-      <button type="button" class="attr-tab active" data-attr="flavor" onclick="switchCuppingAttr('flavor')">Flavor(플레이버)</button>
-      <button type="button" class="attr-tab" data-attr="aftertaste" onclick="switchCuppingAttr('aftertaste')">Aftertaste(에프터테이스트)</button>
-      <button type="button" class="attr-tab" data-attr="acidity" onclick="switchCuppingAttr('acidity')">Acidity(산미)</button>
-      <button type="button" class="attr-tab" data-attr="sweetness" onclick="switchCuppingAttr('sweetness')">Sweetness(단맛) ×2</button>
-      <button type="button" class="attr-tab" data-attr="mouthfeel" onclick="switchCuppingAttr('mouthfeel')">Mouthfeel(마우스필)</button>
-      <button type="button" class="attr-tab" data-attr="overall" onclick="switchCuppingAttr('overall')">Overall(오버롤)</button>
-      <button type="button" class="attr-tab" data-attr="comment" onclick="switchCuppingAttr('comment')">전체 코멘트</button>
-    </div>
-    <div class="review-edit-help">KCR 커핑 기준: 원두 11g · 물 200ml · 800~850µm · 93~95℃ · 4분 브레이킹. 물 붓기 10분 경과 후 Flavor → Aftertaste → Acidity → Sweetness → Mouthfeel → Overall 순으로 평가하며, 30분 내 모든 평가를 종료합니다.</div>
-    <p class="score-guide-line">점수 표현: 매우 미흡 → 미흡 → 보완 필요 → 기준점 → 안정적 → 양호 → 우수 → 매우 우수</p>
     <div id="cupping-attr-card"></div>
+    <details class="evaluation-rubric">
+      <summary>커핑·점수 기준</summary>
+      <p>원두 11g · 물 200ml · 800~850µm · 93~95℃ · 4분 브레이킹. 물 붓기 10분 후 Flavor → Aftertaste → Acidity → Sweetness → Mouthfeel → Overall 순으로 평가하고, 30분 내에 종료합니다.</p>
+      <p>점수 표현: 매우 미흡 → 미흡 → 보완 필요 → 기준점 → 안정적 → 양호 → 우수 → 매우 우수</p>
+    </details>
     <div class="divider"></div>
     <button class="btn" onclick="cuppingSubmitAll()">평가완료</button>
     <button class="btn-danger" onclick="backToCuppingSetup()">평가 이전으로</button>
@@ -2584,7 +2590,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
     <div class="section-label" id="kcac-comment-section-label">FAST · SLOW 통합 평가 가이드</div>
     <div id="kcac-comment-reference"></div>
-    <div class="section-label" style="margin-top:16px">AI 자동 코멘트 사용 여부</div>
     <div class="ikrc-comment-actions">
       <button class="btn-gen-comment" type="button" onclick="generateKcacComment()">AI 코멘트 생성 / 다시 생성</button>
       <button class="btn-outline" type="button" onclick="clearKcacGeneratedComment()">AI 코멘트 사용 안 함</button>
@@ -2886,19 +2891,21 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
     <button type="button" class="submit-btn-nav" id="ikrc-submit-all" onclick="ikrcSubmitAll()">전체 제출</button>
   </div>
+  <div class="attr-tabs sensory-attribute-switcher" id="ikrc-attr-tabs" role="group" aria-label="평가 항목"></div>
   <div class="eval-content">
     <div class="eval-hero-logo" data-comp-logo="IKRC"></div>
     <div class="review-edit-help" id="ikrc-eval-preview-note" hidden style="margin-bottom:14px">
       <p style="margin:0 0 10px">관리자 평가표 미리보기입니다. 예시 점수는 저장되지 않으며, 실제 제출 기록은 평가 관리에서 조회·수정·삭제할 수 있습니다.</p>
       <button type="button" class="btn-outline" style="margin:0" onclick="adminOpenReview_(_selComp)">제출 평가 관리</button>
     </div>
-    <div class="section-label" id="ikrc-sample-label">Cup A-1</div>
     <div class="sub-section"><div class="sub-section-title">Sensory (0~10점, 0.2단위 · 가중치 적용)</div></div>
-    <p class="score-guide-line">점수 표현: 매우 미흡 → 미흡 → 보완 필요 → 기준점 → 안정적 → 양호 → 우수 → 매우 우수</p>
-    <p style="font-size:11px;color:var(--muted);margin-bottom:10px">평가 순서: Flavor×3 → Clean Cup×2 → Sweetness×2 → Acidity → Mouthfeel×2</p>
-    <p style="font-size:11px;color:var(--muted);margin-bottom:10px">커핑 기준: 11g 홀빈 / 200g 물 / 93℃ / 600~700µm / 4분 브레이킹 / 9~35분 평가</p>
-    <div class="attr-tabs" id="ikrc-attr-tabs"></div>
     <div id="ikrc-attr-card"></div>
+    <details class="evaluation-rubric">
+      <summary>커핑·점수 기준</summary>
+      <p>평가 순서: Flavor×3 → Clean Cup×2 → Sweetness×2 → Acidity → Mouthfeel×2</p>
+      <p>커핑 기준: 11g 홀빈 · 물 200g · 93℃ · 600~700µm · 4분 브레이킹 · 9~35분 평가</p>
+      <p>점수 표현: 매우 미흡 → 미흡 → 보완 필요 → 기준점 → 안정적 → 양호 → 우수 → 매우 우수</p>
+    </details>
     <div class="divider"></div>
     <div style="display:flex;gap:10px">
       <button class="btn-outline" style="margin:0;flex:1" onclick="ikrcPrev()">이전 샘플</button>
@@ -3176,9 +3183,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div class="review-readonly-block" style="margin-bottom:14px">
       <div class="review-field-label">시간 초과 자동 판정</div>
       <div class="review-field-readonly" id="ktcc-auto-disq-display">정상</div>
-    </div>
-    <div class="timer-help" id="ktcc-disq-help" style="margin-top:-8px;margin-bottom:14px">
-      종료 시간이 8:00을 넘으면 별도 체크 없이 실격여부가 자동으로 O 처리되며, 실격사유는 ‘시간 초과’로 저장됩니다.
     </div>
 
     <div class="big-final-box">
@@ -5070,7 +5074,7 @@ function setupCompetitionEntry_() {
   context.href=KCLCompetitions.hub(comp.code);context.dataset.kclCode=comp.code;
   context.textContent=comp.code+' · '+comp.label;context.hidden=false;
   document.getElementById('judge-entry-title').textContent=team?'팀장 운영 로그인':'심사 로그인';
-  document.getElementById('judge-entry-help').textContent=team?'담당 대회로 등록된 팀장 계정으로 로그인하세요.':'등록된 이름과 연락처로 로그인하세요. 보안번호가 설정된 경우 함께 입력해주세요.';
+  document.getElementById('judge-entry-help').textContent=team?'담당 대회에 등록된 팀장의 이름과 연락처를 입력하세요.':'등록된 이름과 연락처를 입력하세요.';
 }
 function judgeEntryUrl_(cfg) {
   var code = String(cfg && cfg.code || '').trim().toUpperCase();
@@ -5251,8 +5255,10 @@ function showEval(id) {
   });
   try { document.body.classList.remove('kcl-admin-scroll-mode'); } catch(e) {}
   document.querySelectorAll('.eval-wrap').forEach(function(e){ e.classList.remove('active'); });
-  document.getElementById(id).classList.add('active');
-  document.getElementById(id).dataset.evaluationRound = String((_selComp && _selComp.currentRound) || '');
+  var evaluation=document.getElementById(id);
+  evaluation.classList.add('active');
+  evaluation.dataset.evaluationRound = String((_selComp && _selComp.currentRound) || '');
+  if(window.KCLEvaluationNavigation)KCLEvaluationNavigation.install(evaluation);
   window.scrollTo(0, 0);
   try {
     setTimeout(function(){
@@ -5758,6 +5764,19 @@ function makeScoreRow(id, name, sub, min, max, step, val, descFn, oninput, comme
 // ══════════════════════════════════════════
 // 로그인
 // ══════════════════════════════════════════
+function completeAssessmentLogin_(result,legacy){
+  ++_sessionRestoreGeneration;
+  _judge = result;
+  saveAssessmentSession_();
+  KCLAccount.saveActor(result);
+  if(legacy&&isTeamLeaderRole()&&!isAdminRole()&&window.KCLOperatorLogin){
+    return KCLOperatorLogin.mode().then(function(mode){
+      if(mode&&mode.credentialLogin){location.assign(KCLOperatorLogin.pathFor('team'));return;}
+      startRegistryLiveSync_();loadAssessmentHome_();
+    });
+  }
+  startRegistryLiveSync_();loadAssessmentHome_();
+}
 function doLogin() {
   var name  = document.getElementById('inp-name').value.trim();
   var phone = document.getElementById('inp-phone').value.replace(/[^0-9]/g, '');
@@ -5781,16 +5800,12 @@ function doLogin() {
       if(!loginAction.finish())return;
       clearTimeout(_loginTimeout);
       hideOverlay();
-      KCLAccount.completeLogin(res).then(function(result){
-      _judge = result;
-      saveAssessmentSession_();
-      try {
-        if (isAdminRole() || isTeamLeaderRole()) localStorage.setItem('kclAdminActor',JSON.stringify(result));
-        else localStorage.removeItem('kclAdminActor');
-      } catch(e) {}
-      startRegistryLiveSync_();
-      loadAssessmentHome_();
-      }).catch(function(err){toast(err.message||'로그인에 실패했습니다',true);});
+      if(res&&!res.success&&res.securityCodeRequired){
+        document.getElementById('judge-security-field').hidden=false;
+        document.getElementById('inp-security-code').focus();
+      }
+      KCLAccount.completeLogin(res).then(function(result){return completeAssessmentLogin_(result,true);})
+      .catch(function(err){toast(err.message||'로그인에 실패했습니다',true);});
     })
     .withFailureHandler(function(err) {
       if(!loginAction.finish())return;
@@ -5813,6 +5828,7 @@ function doLogout() {
   document.getElementById('inp-name').value = '';
   document.getElementById('inp-phone').value = '';
   document.getElementById('inp-security-code').value = '';
+  document.getElementById('judge-security-field').hidden = true;
   hideEval();
   showPanel('pLogin');
 }
@@ -6658,7 +6674,6 @@ function renderCompList() {
   if(!active.some(function(c){return c.code===(_selComp&&_selComp.code);}))_selComp=null;
   var title=document.getElementById('judge-workspace-title');
   title.textContent=scoped?requestedCode+' 심사':'대회 선택';
-  document.getElementById('judge-class-exam-link').hidden=scoped&&requestedCode!=='KCR';
 
   if (!active.length) {
     wrap.innerHTML = scoped
@@ -12230,7 +12245,7 @@ function initCuppingEval(cupNumbers, mode, process, isFinalsMode, isCalibrationM
   document.getElementById('cupping-eval-title').textContent =
     'KCR CUPPING — ' + mode + (_cupping.isCalibrationMode ? ' · 켈리브레이션' : '');
   document.getElementById('cupping-eval-sub').textContent =
-    judgeLineText() + '  ' + ((_cupping.station && _cupping.station.label) || '스테이션 미지정') + ' · ' + (_cupping.isCalibrationMode ? (evaluationPurposeDisplayLabel_() + ' · 순위 제외') : (process + '  ' + mode));
+    [judgeLineText(),(_cupping.station && _cupping.station.label) || '스테이션 미지정',_cupping.isCalibrationMode ? '순위 제외' : process].filter(Boolean).join(' · ');
 
   renderCuppingCupNav();
   renderCuppingAttrCard();
@@ -12314,6 +12329,8 @@ function switchCuppingAttr(attr) {
   _cupping.currentAttr = attr;
   if (_cupping.cups[_cupping.currentIdx]) _cupping.cups[_cupping.currentIdx].activeAttr = attr;
   renderCuppingAttrCard();
+  var content=document.querySelector('#evalCupping .eval-content');
+  if(content)content.scrollTop=0;
 }
 
 function kcrTagIdsKey_(attr) {
@@ -12569,13 +12586,14 @@ function renderCuppingAttrCard() {
   document.querySelectorAll('#cupping-attr-tabs .attr-tab').forEach(function(tab) {
     var ta = tab.getAttribute('data-attr');
     tab.classList.toggle('active', ta === attr);
+    tab.setAttribute('aria-pressed', String(ta === attr));
     if (ta === 'comment') tab.classList.toggle('filled', !!(c.noteOverall && c.noteOverall.length >= 10));
     else tab.classList.remove('filled');
   });
 
   if (attr === 'comment') {
     var commentHtml = '<div class="attr-card">';
-    commentHtml += '<h3 style="text-align:center;margin-bottom:16px;font-size:18px;font-weight:700;letter-spacing:1px">전체 코멘트</h3>';
+    commentHtml += '<h3 style="text-align:center;margin-bottom:16px;font-size:18px;font-weight:700;letter-spacing:1px">종합 코멘트</h3>';
     commentHtml += '<div class="section-label">자동 생성 종합 코멘트 사용 여부</div>';
     commentHtml += '<div class="kcr-overall-comment-toggle" role="radiogroup" aria-label="자동 생성 종합 코멘트 사용 여부">';
     commentHtml += '<label class="kcr-overall-comment-choice"><input type="radio" name="kcr-overall-comment-mode" value="use"' + (kcrOverallCommentEnabled_(c) ? ' checked' : '') + ' onchange="setKcrOverallCommentEnabled_(true)">사용함</label>';
@@ -17920,13 +17938,19 @@ function loadIkrcSample(idx) {
 
 function renderIkrcAttrTabs() {
   var s = _ikrcSamples[_ikrcIdx];
-  document.getElementById('ikrc-sample-label').textContent = 'Cup ' + (s ? s.no : '');
+  var tabs = document.getElementById('ikrc-attr-tabs');
+  var restoreFocus = tabs.contains(document.activeElement);
+  function tab(key, text, label, filled) {
+    var active = _ikrcCurrentAttr === key;
+    return '<button type="button" class="attr-tab' + (active ? ' active' : '') + (filled ? ' filled' : '') +
+      '" aria-pressed="' + active + '" aria-controls="ikrc-attr-card" aria-label="' + escHtml(label) +
+      '" onclick="switchIkrcAttr(\'' + key + '\')">' + escHtml(text) + '</button>';
+  }
   var html = IKRC_ATTRS.map(function(a){
-    var filled = (parseFloat(s[a.key]) || 0) > 0;
-    return '<div class="attr-tab' + (_ikrcCurrentAttr === a.key ? ' active' : '') + (filled ? ' filled' : '') + '" onclick="switchIkrcAttr(\'' + a.key + '\')">' + escHtml(a.name + (a.weight > 1 ? ' ×' + a.weight : '')) + '</div>';
+    return tab(a.key,a.name.split('(')[0],a.name + (a.weight > 1 ? ' ×' + a.weight : ''),(parseFloat(s[a.key]) || 0) > 0);
   }).join('');
-  html += '<div class="attr-tab' + (_ikrcCurrentAttr === 'comment' ? ' active' : '') + (s.comment && s.comment.length >= 10 ? ' filled' : '') + '" onclick="switchIkrcAttr(\'comment\')">종합 코멘트</div>';
-  document.getElementById('ikrc-attr-tabs').innerHTML = html;
+  tabs.innerHTML = html + tab('comment','코멘트','종합 코멘트',s.comment && s.comment.length >= 10);
+  if (restoreFocus) tabs.querySelector('[aria-pressed=true]').focus({preventScroll:true});
 }
 
 function switchIkrcAttr(attr) {
@@ -17936,6 +17960,8 @@ function switchIkrcAttr(attr) {
   renderIkrcAttrTabs();
   renderIkrcAttrCard();
   calcIkrcTotal();
+  var content=document.querySelector('#evalIkrc .eval-content');
+  if(content)content.scrollTop=0;
 }
 
 function renderIkrcAttrCard() {
@@ -19913,8 +19939,6 @@ function setKtccDisqualified(flag, silent) {
   if (n) n.classList.toggle('on-n', !flag);
   var auto = document.getElementById('ktcc-auto-disq-display');
   if (auto) auto.textContent = flag ? '실격 O · 시간 초과' : '정상 · 실격 X';
-  var help = document.getElementById('ktcc-disq-help');
-  if (help) help.textContent = flag ? '8:00을 초과해 자동 실격 처리됩니다. 실격 사유는 “시간 초과”로 저장됩니다.' : '8:00 이내이므로 실격 여부는 자동으로 X 처리됩니다.';
   if (!silent) { updateKtccScore(); saveCurrentKtccDraft_(); }
 }
 
@@ -20676,6 +20700,23 @@ function bootAdminCenterEntry_() {
 function isPaperEntryFrame_(){return window.parent!==window&&new URLSearchParams(window.location.search).get('paperEntry')==='1';}
 renderLogoSlots();
 setupCompetitionEntry_();
+if(!isPaperEntryFrame_()){
+  var judgeLegacyLogin=document.getElementById('judge-legacy-login');
+  if(isAdminCenterEntry_()){
+    KCLOperatorLogin.mount(judgeLegacyLogin,{
+      scope:'admin',hint:document.getElementById('judge-entry-help'),onLogin:function(result){return completeAssessmentLogin_(result,false);}
+    }).then(function(){
+      var legacy=judgeLegacyLogin.closest('.kcl-legacy-login')||judgeLegacyLogin;
+      legacy.hidden=true;
+      document.getElementById('judge-entry-title').textContent='관리자 로그인';
+      document.getElementById('judge-entry-help').textContent='기존 관리자 로그인이나 아이디 등록은 운영센터에서 진행하세요.';
+      var link=document.createElement('a');link.href='/admin/';link.className='kcl-inline-link';link.textContent='운영센터로 이동';legacy.after(link);
+    });
+  }else KCLOperatorLogin.mount(judgeLegacyLogin,{
+    scope:'assessment',team:requestedAssessmentWorkspace_()==='team',hint:document.getElementById('judge-entry-help'),
+    onLogin:function(result){return completeAssessmentLogin_(result,false);}
+  });
+}
 installBrowserBackGuard_();
 window.addEventListener('focus', function(){ refreshRegistryLiveState_(true); });
 document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') refreshRegistryLiveState_(true); });

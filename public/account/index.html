@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="코리아커피리그 운영 계정 가입, 문자 본인 확인 및 관리자 승인">
+  <meta name="theme-color" content="#f5f5f7">
+  <title>계정 · 코리아커피리그</title>
+  <link rel="stylesheet" href="/assets/kcl-shell.css?v=327">
+  <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
+</head>
+<body class="kcl-shell-page">
+<header class="kcl-site-header"><div class="kcl-site-inner">
+  <a class="kcl-site-brand" href="/"><span class="kcl-site-mark" aria-hidden="true">KCL</span>코리아커피리그</a>
+  <nav class="kcl-site-menu" aria-label="주 메뉴"><a href="/" id="account-back">돌아가기</a></nav>
+</div></header>
+<main class="kcl-account-layout">
+  <h1 id="account-title">계정</h1>
+  <p id="account-intro"></p>
+  <p class="kcl-account-status" id="account-status" role="status">확인 중…</p>
+
+  <section class="kcl-account-card" id="account-verify" aria-label="계정 인증" hidden>
+    <form id="account-request">
+      <div class="kcl-account-field"><label for="account-email">이메일 아이디</label><input id="account-email" name="email" type="email" autocomplete="username" maxlength="254" required></div>
+      <div class="kcl-account-field" id="account-name-row" hidden><label for="account-name">명단에 등록된 팀장 이름</label><input id="account-name" name="name" autocomplete="name" maxlength="80"></div>
+      <div class="kcl-account-field" id="account-phone-row"><label for="account-phone">휴대폰 번호</label><input id="account-phone" name="phone" type="tel" data-kcl-phone autocomplete="tel" inputmode="tel" required></div>
+      <button type="submit">인증 문자 받기</button>
+    </form>
+    <form id="account-confirm" hidden>
+      <div class="kcl-account-field"><label for="account-code">문자로 받은 번호 6자리</label><input id="account-code" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></div>
+      <div class="kcl-account-field"><label for="account-password">새 비밀번호 (15~128자)</label><input id="account-password" name="password" type="password" autocomplete="new-password" minlength="15" maxlength="128" required></div>
+      <div class="kcl-account-field"><label for="account-password-repeat">새 비밀번호 확인</label><input id="account-password-repeat" name="repeat" type="password" autocomplete="new-password" minlength="15" maxlength="128" required></div>
+      <button type="submit" id="account-confirm-button">확인</button>
+      <button type="button" class="kcl-account-secondary" id="account-request-again">인증 문자 다시 요청</button>
+    </form>
+    <div class="kcl-account-actions" id="account-done" hidden><a class="kcl-account-action" id="account-finish-link" href="/assessment/">로그인으로</a></div>
+  </section>
+
+  <div id="account-manage" hidden>
+    <section class="kcl-account-card" aria-labelledby="account-current-title">
+      <h2 id="account-current-title">내 아이디</h2>
+      <p id="account-current"></p>
+      <a class="kcl-account-action" id="account-enroll-link" href="/account/?view=admin" hidden>이메일 아이디 등록</a>
+    </section>
+    <section class="kcl-account-card" aria-labelledby="account-list-title">
+      <h2 id="account-list-title">가입 요청</h2>
+      <p>심사 명단의 연락처가 일치하면 승인할 수 있습니다. 권한과 실명은 <a href="/registry/">등록·데이터 관리</a>의 명단을 따릅니다.</p>
+      <div class="kcl-account-tabs" role="group" aria-label="계정 상태">
+        <button type="button" data-account-tab="pending" aria-pressed="true">승인 대기</button>
+        <button type="button" data-account-tab="active" aria-pressed="false">사용 중</button>
+      </div>
+      <ul class="kcl-account-list" id="account-list" aria-label="운영 계정 목록"></ul>
+      <div class="kcl-account-actions" id="account-selection">
+        <label class="kcl-account-check"><input type="checkbox" id="account-select-all">이 페이지 전체 선택</label>
+        <button type="button" id="account-approve" disabled>선택 승인</button>
+      </div>
+      <div class="kcl-account-actions">
+        <button type="button" class="kcl-account-secondary" id="account-prev" disabled>이전</button>
+        <button type="button" class="kcl-account-secondary" id="account-next" disabled>다음</button>
+      </div>
+      <p class="kcl-account-status" id="account-list-status" role="status"></p>
+    </section>
+    <section class="kcl-account-card" id="account-activate" aria-labelledby="account-activate-title" hidden>
+      <h2 id="account-activate-title">이메일 로그인으로 전환</h2>
+      <p>모든 관리자가 이메일 아이디를 등록한 뒤 실행하세요. 기존 심사·팀장 공통 보안번호가 삭제되고, 이름·연락처와 관리자 시크릿 코드로 로그인하는 방식이 종료됩니다.</p>
+      <p>아직 새 계정을 등록하지 않은 팀장은 로그인 화면의 ‘기존 팀장 등록’에서 문자로 등록할 수 있습니다.</p>
+      <form id="account-activate-form">
+        <div class="kcl-account-field"><label for="account-activate-password">내 관리자 비밀번호</label><input id="account-activate-password" name="password" type="password" maxlength="128" autocomplete="current-password" required></div>
+        <label class="kcl-account-check"><input name="confirmSwitch" type="checkbox" required>기존 로그인 종료를 확인했습니다</label>
+        <button type="submit">전환하고 공통 보안번호 삭제</button>
+      </form>
+    </section>
+    <p class="kcl-account-status" id="account-activate-status" role="status"></p>
+  </div>
+
+  <dialog class="kcl-account-dialog" id="account-reset-dialog" aria-labelledby="account-reset-title">
+    <h2 id="account-reset-title">임시 비밀번호 설정</h2>
+    <p id="account-reset-target"></p>
+    <p>해당 계정의 이전 로그인이 만료됩니다. 새 임시 비밀번호는 본인에게만 안전하게 전달해주세요.</p>
+    <form id="account-reset-form">
+      <div class="kcl-account-field"><label for="account-reset-current">내 관리자 비밀번호</label><input id="account-reset-current" name="current" type="password" autocomplete="current-password" maxlength="128" required></div>
+      <div class="kcl-account-field"><label for="account-reset-temp">임시 비밀번호 (15~128자)</label><input id="account-reset-temp" name="temp" type="password" autocomplete="new-password" minlength="15" maxlength="128" required></div>
+      <p class="kcl-account-status" id="account-reset-status" role="status"></p>
+      <div class="kcl-account-actions">
+        <button type="submit">임시 비밀번호 저장</button>
+        <button type="button" class="kcl-account-secondary" id="account-reset-close">취소</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+<script src="/assets/kcl-api-shim.js?v=stage303"></script>
+<script src="/assets/account-security.js?v=321"></script>
+<script src="/assets/kcl-phone.js?v=328"></script>
+<script src="/assets/operator-account-page.js?v=329"></script>
+</body>
+</html>

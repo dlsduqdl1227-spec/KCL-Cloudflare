@@ -159,7 +159,8 @@
     "tests/stage319-all-competition-backup.test.mjs",
     "tests/stage320-kcr-quarter-exam.test.mjs",
     "tests/stage321-sms-mfa.test.mjs",
-    "tests/stage323-operator-security.test.mjs"
+    "tests/stage323-operator-security.test.mjs",
+    "tests/stage329-operator-accounts.test.mjs"
   ],
   "browser": [
     "tests/stage201-finals-browser.test.mjs",
@@ -248,7 +249,8 @@
     "tests/stage320-kcr-quarter-exam-browser.test.mjs",
     "tests/stage321-sms-mfa-browser.test.mjs",
     "tests/stage323-operator-security-browser.test.mjs",
-    "tests/stage327-competition-workspaces-browser.test.mjs"
+    "tests/stage327-competition-workspaces-browser.test.mjs",
+    "tests/stage329-operator-accounts-browser.test.mjs"
   ],
   "critical": [
     "tests/stage113-full-flow.test.mjs",
@@ -300,6 +302,7 @@
     "tests/stage319-all-competition-backup.test.mjs",
     "tests/stage320-kcr-quarter-exam.test.mjs",
     "tests/stage321-sms-mfa.test.mjs",
-    "tests/stage323-operator-security.test.mjs"
+    "tests/stage323-operator-security.test.mjs",
+    "tests/stage329-operator-accounts.test.mjs"
   ]
 }

@@ -7,6 +7,7 @@ const roles=['패턴디자인 헤드 심사위원','패턴디자인 헤드 심�
 const types=['final-pattern','final-pattern','sensory-regular','sensory-oat'];
 async function login(page,name,phone) {
  await page.goto(qa.origin+'/assessment/');
+ await page.locator('.kcl-legacy-login > summary').click();
  await page.locator('#inp-name').fill(name);
  await page.locator('#inp-phone').fill(phone);
  await page.locator('#judge-login-button').click();
@@ -24,7 +25,11 @@ try{
    // route; an ordinary judge's name/phone route cannot bypass MFA.
    await page.addInitScript(actor=>localStorage.setItem('kclAdminActor',JSON.stringify(actor)),api.actor);
    await page.goto(qa.origin+'/assessment/?admin=1');
-  }else await login(page,name,phone);
+  }else {
+   await login(page,name,phone);
+   await page.waitForURL(url=>url.pathname==='/account/');
+   await page.getByRole('link',{name:'돌아가기',exact:true}).click();
+  }
   if(mode==='admin')await selectOperationsCompetition(page,'KCAC');
   else await page.locator('#pTeam.active #team-comp-list .admin-comp-card').waitFor();
   const entry=page.locator(mode==='admin'?'#admin-comp-list [data-workspace-competition=KCAC] [data-act=eval]':'#team-comp-list [data-act=eval]');
