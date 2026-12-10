@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <title>KCL 디브리핑</title>
 <meta name="description" content="본인 확인 후 KCL 대회별 점수와 심사위원 평가 내용을 조회합니다.">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#101012">
+<meta name="theme-color" content="#f5f5f7">
 <style>
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
 
@@ -649,13 +649,16 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 <script src="/assets/kcr-sensory-tags.js?v=stage264"></script>
 <script src="/assets/debrief-summary.js?v=314"></script>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
+<script src="/assets/competition-catalog.js?v=327"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
 <script defer src="/assets/kcl-ui.js?v=213"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
-<link rel="stylesheet" href="/assets/kcl-appearance.css?v=278">
-<link rel="stylesheet" href="/assets/kcl-refinement.css?v=280">
-<link rel="stylesheet" href="/assets/kcl-shell.css?v=322">
+<link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
+<link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
+<link rel="stylesheet" href="/assets/kcl-shell.css?v=327">
+<link rel="stylesheet" href="/assets/competition-portal.css?v=327">
 <link rel="stylesheet" href="/assets/debrief-layout.css?v=306">
+<link rel="stylesheet" href="/assets/competition-screen.css?v=327">
 </head>
 <body>
 
@@ -666,19 +669,23 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 
 <!-- PANEL 1 -->
 <div id="pStep1" class="panel kcl-entry-panel active">
+  <a id="debrief-entry-context" class="kcl-entry-context" href="/" hidden></a>
   <h2>선수 디브리핑</h2>
   <div id="debrief-logo" class="hero-logo-wrap"></div>
   <p class="subtitle">본인 확인 후 점수를 조회할 수 있습니다</p>
-  <div class="section-label">대회 선택</div>
-  <select id="sel-comp">
-    <option value="">-- 대회를 선택하세요 --</option>
-  </select>
+  <div id="debrief-comp-field" hidden>
+    <label class="section-label" for="sel-comp">대회 선택</label>
+    <select id="sel-comp">
+      <option value="">-- 대회를 선택하세요 --</option>
+    </select>
+  </div>
+  <p id="debrief-public-status" class="kcl-context-note" role="status">공개 정보를 확인하는 중입니다.</p>
   <div id="debrief-phase-field" hidden>
     <label class="section-label" for="sel-phase">평가 구분</label>
     <select id="sel-phase" onchange="onDebriefPhaseChange_()"></select>
     <p class="subtitle" id="debrief-phase-help" style="margin:8px 0 16px;font-size:12px">현재 공개된 평가 구분만 표시됩니다.</p>
   </div>
-  <div id="public-identity-fields">
+  <div id="public-identity-fields" hidden>
     <div class="section-label" id="identity-label">본인 확인</div>
     <input type="text" id="inp-name" placeholder="이름" autocomplete="name" autocapitalize="off">
     <input type="tel" id="inp-phone" placeholder="연락처 (숫자만)" maxlength="11" inputmode="numeric"
@@ -759,6 +766,8 @@ function goBackContext_() {
   var active = document.querySelector('.panel.active');
   var id = active ? active.id : '';
   if (id === 'pStep2') { backToStep1(); return false; }
+  var scoped=publicDebriefCompetition_();
+  if(scoped){clearDebriefSession_();window.location.href=KCLCompetitions.hub(scoped.code);return false;}
   goRootHome_();
   return false;
 }
@@ -873,6 +882,10 @@ function adminPreviewRequested_() {
   var params = new URLSearchParams(window.location.search || '');
   return params.get('from') === 'admin' || params.get('preview') === 'admin' || params.get('preview') === '1';
 }
+function publicDebriefCompetition_() {
+  if(adminPreviewRequested_()||!window.KCLCompetitions)return null;
+  return KCLCompetitions.get(new URLSearchParams(location.search).get('comp'));
+}
 function readSavedAdminActor_() {
   try { return JSON.parse(localStorage.getItem('kclAssessmentSession') || localStorage.getItem('kclDebriefPreviewActor') || localStorage.getItem('kclAdminActor') || 'null'); } catch(e) { return null; }
 }
@@ -898,6 +911,8 @@ function setAdminPreviewMode_(active) {
 }
 function populateDebriefCompetitions_(configs, includeClosed) {
   _configs = (configs || []).filter(function(config){return !includeClosed||!_adminPreviewAllowedCodes||_adminPreviewAllowedCodes.indexOf(config.code)>=0;});
+  var scoped=includeClosed?null:publicDebriefCompetition_();
+  if(scoped)_configs=_configs.filter(function(config){return config.code===scoped.code;});
   var sel = document.getElementById('sel-comp');
   sel.innerHTML = '<option value="">-- 대회를 선택하세요 --</option>';
   sel.onchange = updateDebriefLogo;
@@ -911,26 +926,41 @@ function populateDebriefCompetitions_(configs, includeClosed) {
   if (sel.options.length <= 1) {
     sel.innerHTML = '<option value="">' + (includeClosed ? '등록된 대회가 없습니다' : '현재 오픈된 디브리핑이 없습니다') + '</option>';
   }
-  if (includeClosed) {
-    var requestedCode = String(new URLSearchParams(window.location.search || '').get('comp') || '').toUpperCase();
+  if (includeClosed || scoped) {
+    var requestedCode = scoped?scoped.code:String(new URLSearchParams(window.location.search || '').get('comp') || '').toUpperCase();
     if (requestedCode && Array.from(sel.options).some(function(option){ return option.value === requestedCode; })) sel.value = requestedCode;
   }
+  var status=document.getElementById('debrief-public-status');
+  var unavailable=!!scoped&&sel.value!==scoped.code;
+  document.getElementById('debrief-comp-field').hidden=!!scoped;
+  document.getElementById('public-identity-fields').hidden=!!includeClosed||unavailable;
+  status.hidden=!unavailable;
+  status.textContent=unavailable?'이 대회의 디브리핑은 아직 공개되지 않았습니다.':'';
   updateDebriefLogo();
 }
 function loadDebriefConfig_(includeClosed) {
+  function showConfigError(message){
+    hideOverlay();
+    var status=document.getElementById('debrief-public-status');
+    status.textContent=message||'공개 정보를 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.';
+    status.hidden=false;
+  }
   showOverlay();
   gasRun_('getConfig', [], function(res) {
     hideOverlay();
-    if (!res.success) { toast(res.message, true); return; }
+    if (!res||!res.success) { showConfigError(res&&res.message);return; }
     populateDebriefCompetitions_(res.configs || [], !!includeClosed);
-  }, function() {
-    hideOverlay();
-    toast('설정을 불러오지 못했습니다', true);
-  });
+  }, function(){showConfigError();});
 }
 function initializeDebriefPage_() {
   if (!adminPreviewRequested_()) {
     setAdminPreviewMode_(false);
+    var comp=publicDebriefCompetition_();
+    if(comp){
+      var context=document.getElementById('debrief-entry-context');
+      context.href=KCLCompetitions.hub(comp.code);context.dataset.kclCode=comp.code;
+      context.textContent=comp.code+' · '+comp.label;context.hidden=false;
+    }
     loadDebriefConfig_(false);
     return;
   }

@@ -57,12 +57,12 @@ try {
     await page.screenshot({path:'tmp/ranking-round-qa/ranking-'+width+'.png'});
     // Actual team-lead session, all seven cards including IKRC must bind cleanly.
     await page.evaluate(actor=>{_judge=actor;loadTeamPanel();},lead);
-    await page.waitForSelector('#team-comp-list [data-act=rank]');
+    await page.locator('#team-comp-list [data-team-competition]:visible [data-act=rank]').waitFor();
     assert.equal(await page.locator('#team-comp-list [data-act=rank]').count(),7);
     for(const code of competitionCodes){
       await page.evaluate(()=>showPanel('pTeam'));
-      const index=await page.evaluate(code=>filterConfigsByAccessAll_(_configs).findIndex(c=>c.code===code),code);
-      await page.locator('#team-comp-list .admin-comp-card').nth(index).locator('[data-act=rank]').click();
+      await page.locator('#team-workspace-competition [data-kcl-code="'+code+'"]').click();
+      await page.locator('#team-comp-list [data-team-competition="'+code+'"] [data-act=rank]').click();
       await waitRanking(page,code,'결선');
       assert.equal(await page.locator('.rank-round-section').count(),1);
     }

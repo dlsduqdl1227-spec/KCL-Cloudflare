@@ -1,0 +1,158 @@
+/* Screen adapters for older controls that used fixed dark-theme colors.
+   These rules do not enter printed rankings, debriefs or score sheets. */
+@media screen {
+  :root {
+    --kcl-warning-ink:#754807;--kcl-warning-paper:#fff4db;
+    --kcl-error-ink:#952e3b;--kcl-error-paper:#fbecee;
+    --kcl-success-ink:#216444;--kcl-success-paper:#e8f4ed;
+  }
+  body .global-nav-buttons .global-nav-btn{color:var(--kcl-shell-ink)}
+  .global-nav-btn .home-dot{background:currentColor}
+  .workspace-operation-context{display:grid;gap:10px;background:var(--kcl-shell-paper);border-color:var(--kcl-shell-line);padding:14px 16px}
+  .workspace-global-tools{display:grid;gap:8px;margin-top:16px}
+  #pAdmin.panel.active .admin-tabs,#pTeam.panel.active .admin-tabs{background:var(--kcl-shell-tint);border:1px solid var(--kcl-shell-line);border-radius:12px;gap:4px;padding:4px}
+  #pAdmin.panel.active .admin-tabs button,#pTeam.panel.active .admin-tabs button{flex:1;min-width:0;min-height:46px;white-space:normal;border-radius:8px}
+  :is(#pAdmin,#pTeam) .admin-comp-card[data-kcl-code],#pSelect .comp-card.active[data-kcl-code]{border-inline-start:3px solid var(--kcl-comp-accent,var(--kcl-shell-edge))}
+  #pTeam .admin-comp-card{background:var(--kcl-shell-paper);border-color:var(--kcl-shell-line);border-radius:17px}
+  #pTeam .admin-console-inner>h2,#team-sub{text-align:left!important}
+  #pTeam #team-sub{margin-bottom:14px!important}
+  #pTeam .admin-card-top{align-items:center}
+  :is(#pTeam,#pAdmin) .admin-comp-actions button{min-height:46px}
+  #pTeam .admin-comp-actions button{background:var(--kcl-shell-tint);color:var(--kcl-shell-ink);border-color:var(--kcl-shell-edge)}
+  #pTeam .admin-comp-actions button:is(.primary,[data-act=save-cfg]){background:var(--kcl-shell-action);color:#fff;border-color:var(--kcl-shell-action)}
+  .admin-card-logo,.comp-card-logo,.eval-hero-logo:not(:empty),.hero-logo-wrap:not(:empty),.result-logo-wrap:not(:empty){
+    background:#29292c;border-radius:13px;
+  }
+  .admin-card-logo,.comp-card-logo{padding:5px}
+  .eval-hero-logo:not(:empty),.hero-logo-wrap:not(:empty),.result-logo-wrap:not(:empty){
+    width:fit-content;min-height:0;padding:6px;margin-inline:auto;
+  }
+  .hero-logo-wrap>.hero-logo,.result-logo-wrap>.result-logo,.eval-hero-logo>.hero-logo{width:70px;height:58px;object-fit:contain}
+  .role-badge,.role-mode-badge,.round-tag,.review-category-badge.actual{
+    background:var(--kcl-shell-tint);color:var(--kcl-shell-ink);border-color:var(--kcl-shell-line)
+  }
+  .review-category-badge.calibration{background:var(--kcl-warning-paper);color:var(--kcl-warning-ink);border-color:#c99955}
+  .review-screen .review-item.review-actual{border-color:var(--kcl-shell-line)}
+  .btn:disabled{background:var(--kcl-shell-tint);color:var(--kcl-shell-muted)}
+  .list-refresh-btn,.cup-btn,.submit-btn-nav,.btn-gen-comment,.rank-print-btn{border-color:var(--kcl-shell-edge)}
+  .submit-btn-nav,.rank-print-btn{background:var(--kcl-shell-action);color:#fff;border-color:var(--kcl-shell-action)}
+  :is(.eval-total-val,.kcac-header-cup-scores .eval-total-label,.score-row-bignum,.rank-score,.score-display,.big-final-num,.timer-display,.kcr-intensity-current,.review-overall-title,.btn-gen-comment,.kcr-station-manager-title,.mob-score-lock input:checked+label),
+  #cupping-current-number,.multi-cup-current-center strong{color:var(--kcl-shell-ink)}
+  .score-row-desc{color:var(--kcl-shell-muted)!important}
+  .sub-section,.big-final-box{background:var(--kcl-shell-paper);border-color:var(--kcl-shell-edge)}
+  .status-검수완료{background:var(--kcl-success-paper);color:var(--kcl-success-ink);border-color:#669681}
+  :is(#pAdmin,#pTeam) .ikrc-station-config-row .btn-danger{color:var(--kcl-error-ink)!important}
+  #pTeam .round-mode-control>span{color:var(--kcl-shell-muted)}
+  :is(#cupping-cup-nav,.multi-cup-navigation .multi-cup-overview) .cup-btn{background:transparent;color:var(--kcl-shell-ink)}
+  :is(#cupping-cup-nav,#kcac-cup-nav .multi-cup-overview,#ikrc-cup-nav .multi-cup-overview) .cup-btn.active .cup-btn-num,
+  .cup-btn.active:not(.multi-cup-overview .cup-btn,#cupping-cup-nav .cup-btn),
+  .review-intensity-pill.on,.review-disq-btn.on-n,.g-btn.on,.pen-btn.on,.intensity-btn.selected{
+    background:var(--kcl-shell-action);border-color:var(--kcl-shell-action);color:#fff
+  }
+  .quick-target-nav .cup-btn.active .cup-btn-state{color:#ededf1}
+  .cup-btn.done:not(.active),#cupping-current-position,.kcr-cup-direction,.multi-cup-current-center>span,.review-mini-warning{color:var(--kcl-shell-muted)}
+  .score-slider,.score-row input[type=range],.kcl-range{background:#adadb8!important}
+  .score-slider::-webkit-slider-thumb,.score-row input[type=range]::-webkit-slider-thumb{background:var(--kcl-shell-action);box-shadow:0 2px 5px #0003!important}
+  .score-slider::-moz-range-thumb,.score-row input[type=range]::-moz-range-thumb{background:var(--kcl-shell-action)}
+  .score-lock input[type=checkbox],.admin-check-row input{accent-color:var(--kcl-shell-action)}
+  :is(.kcac-overall-guide-section,.kcac-smart-group,.ikrc-blind-code,.detail-media,.utility-file-name,.mob-cal-judge-chip,.mob-cal-judge-item,.mob-cal-judge-comment,.review-comment-insights,.ikrc-final-timetable,.kcac-milk-pattern-setup,.kcac-rule-panel,.kcac-pattern-assignment-card,.kcac-milk-button-label,.kcac-milk-pattern-item,.kcac-pattern-summary){
+    background:var(--kcl-shell-bg);border-color:var(--kcl-shell-line)
+  }
+  #kcac-header-cup-scores .kcac-header-metric.current .eval-total-label{color:var(--kcl-shell-ink)}
+  #kcac-current-pattern-title,#kcac-current-cup-label{color:var(--kcl-shell-ink)}
+  .kcac-milk-button-label b,.kcac-pattern-assignment-card b,.kcac-overall-guide-title{color:var(--kcl-shell-ink)}
+  .kcac-milk-choice-btn{background:var(--kcl-shell-paper);color:var(--kcl-shell-ink)}
+  .kcac-milk-choice-btn:not(:disabled):hover,.kcac-pattern-assignment-card.current{border-color:var(--kcl-shell-action);box-shadow:none}
+  .kcac-milk-choice-btn.on{background:var(--kcl-shell-action);color:#fff;border-color:var(--kcl-shell-action);box-shadow:none}
+  .kcac-milk-choice-btn.on small{color:#ededf1}
+  .kcac-milk-choice-btn.locked{background:var(--kcl-shell-tint);border-color:var(--kcl-shell-line)}
+  .kcac-milk-choice-btn.locked-selected{background:var(--kcl-success-paper);color:var(--kcl-success-ink);border-color:#669681;box-shadow:none}
+  .kcac-milk-choice-btn.locked-selected small{color:var(--kcl-success-ink)}
+  .kcac-overall-guide-milk,.kcac-pattern-assignment-card.current b::after,.kcac-leaf-entry-title,.kcac-leaf-entry-help{color:var(--kcl-warning-ink)}
+  .kcac-leaf-entry{border-color:#ad782a!important;background:var(--kcl-warning-paper)!important;box-shadow:none}
+  .kcac-leaf-entry input{background:var(--kcl-shell-paper)!important;color:var(--kcl-shell-ink)!important;border-color:#ad782a!important}
+  .kcac-leaf-entry.is-complete{background:var(--kcl-success-paper)!important;border-color:#669681!important;box-shadow:none}
+  .kcac-leaf-entry.is-complete input{border-color:#669681!important;box-shadow:none!important}
+  .kcac-leaf-entry.is-complete .kcac-leaf-entry-title,.kcac-leaf-entry.is-complete #kcac-leaf-penalty-text{color:var(--kcl-success-ink)!important}
+  .kcac-leaf-entry.is-complete.has-penalty #kcac-leaf-penalty-text{color:var(--kcl-warning-ink)!important}
+  .kcac-cam-empty{background:var(--kcl-shell-tint);color:var(--kcl-shell-ink)}
+  .kcac-guide-overlay .g-btn.guide-center,.cam-ctl-btn.save{color:var(--kcl-shell-ink);border-color:var(--kcl-shell-edge)}
+  .pen-dq{color:var(--kcl-error-ink);border-color:#ad616a}
+  .pen-dq.on{background:var(--kcl-error-ink);color:#fff;border-color:var(--kcl-error-ink)}
+  .ikrc-timetable-editor legend,.ikrc-timetable-list :is(span,small){color:var(--kcl-shell-muted)}
+  .station-cup-person .station-cup-warning,.station-edit-status{color:var(--kcl-warning-ink)}
+  .kcr-cup-numbers [data-cup-selection-status]{color:var(--kcl-success-ink)}
+  .review-autosaved,.review-autosaving{color:var(--kcl-shell-muted)!important}
+  .review-autosave-error{color:var(--kcl-error-ink)!important}
+  .review-disq-btn.on-y{background:var(--kcl-error-ink);color:white;border-color:var(--kcl-error-ink)}
+  #server-health-card [data-state=ok]{--health-color:var(--kcl-success-ink);--health-tint:var(--kcl-success-paper)}
+  #server-health-card [data-state=warning]{--health-color:var(--kcl-warning-ink);--health-tint:var(--kcl-warning-paper)}
+  #server-health-card [data-state=error]{--health-color:var(--kcl-error-ink);--health-tint:var(--kcl-error-paper)}
+  #server-health-card [data-state=unknown]{--health-color:var(--kcl-shell-muted);--health-tint:var(--kcl-shell-tint)}
+  #server-health-card .server-health-details{border-color:var(--kcl-shell-line)}
+  #server-health-card .d1-usage-metric{background:var(--kcl-shell-bg);border-color:var(--kcl-shell-line)}
+  #server-health-card .d1-usage-percent{color:var(--kcl-shell-muted)}
+
+  /* All dialogs use the same foreground/background pairs as the evaluation. */
+  :is(#kcl-smart-tag-picker,#ktcc-decision-dialog,#ktcc-mission-dialog){
+    color-scheme:light;background:var(--kcl-shell-paper);border-color:var(--kcl-shell-edge);color:var(--kcl-shell-ink)
+  }
+  :is(#kcl-smart-tag-picker,#ktcc-decision-dialog,#ktcc-mission-dialog) button{
+    background:var(--kcl-shell-tint);border-color:var(--kcl-shell-edge);color:var(--kcl-shell-ink)
+  }
+  #kcl-smart-tag-picker input{background:var(--kcl-shell-paper);color:var(--kcl-shell-ink);border-color:var(--kcl-shell-edge)}
+  #kcl-smart-tag-picker :is(.kcl-tag-picker-context,.kcl-tag-picker-search label,.kcl-tag-picker-selected,.kcl-tag-picker-choices h3,.kcl-tag-picker-option small){
+    color:var(--kcl-shell-muted);border-color:var(--kcl-shell-line)
+  }
+  #kcl-smart-tag-picker :is(.kcl-tag-picker-chip,.kcl-tag-picker-categories button[aria-pressed=true],.kcl-tag-picker-option[aria-pressed=true],.kcl-tag-picker-done),
+  #ktcc-decision-dialog [data-decision-save],#ktcc-mission-dialog [data-mission-save]{
+    background:var(--kcl-shell-action);border-color:var(--kcl-shell-action);color:#fff
+  }
+  #kcl-smart-tag-picker .kcl-tag-picker-option[aria-pressed=true] small{color:#ededf1}
+  #kcl-smart-tag-picker .kcl-tag-picker-option.positive{color:#903940}
+  #kcl-smart-tag-picker .kcl-tag-picker-option.refinement{color:#474473}
+  #kcl-smart-tag-picker .kcl-tag-picker-option.positive[aria-pressed=true]{background:#8a343d;color:white;border-color:#8a343d}
+  #kcl-smart-tag-picker .kcl-tag-picker-option.refinement[aria-pressed=true]{background:#4a466e;color:white;border-color:#4a466e}
+  .kcl-tag-picker-status{color:var(--kcl-warning-ink)}
+  #ktcc-decision-dialog [data-decision-message],#ktcc-mission-dialog [data-mission-message]{color:var(--kcl-shell-muted)}
+  #ktcc-mission-dialog :is(legend,fieldset label,label b,[data-mission-total]){color:var(--kcl-shell-ink)}
+  #ktcc-mission-dialog fieldset label:has(input:checked){background:var(--kcl-shell-tint);border-color:var(--kcl-shell-action)}
+  #ktcc-mission-dialog input[type=radio],.paper-person input{accent-color:var(--kcl-shell-action)}
+  .ktcc-stage-navigation{background:var(--kcl-shell-tint);border-color:var(--kcl-shell-line)}
+  .ktcc-stage-navigation .ktcc-stage-choice{color:var(--kcl-shell-ink)}
+  .ktcc-stage-navigation .ktcc-stage-choice[aria-pressed=true]{background:var(--kcl-shell-action);color:#fff;border-color:var(--kcl-shell-action)}
+  #paper-judge-step{border-color:var(--kcl-shell-line)}
+  #paper-judge-step legend,.paper-target-label,.paper-grid label,.paper-entry-frame .participant-picker:disabled{color:var(--kcl-shell-ink)}
+  .paper-entry-frame .participant-picker:disabled{-webkit-text-fill-color:var(--kcl-shell-ink)}
+  .paper-player-summary,.paper-person:has(input:checked),#paper-judge-tabs button{background:var(--kcl-shell-tint);border-color:var(--kcl-shell-edge);color:var(--kcl-shell-ink)}
+  #paper-judge-tabs button[aria-pressed=true]{background:var(--kcl-shell-action);border-color:var(--kcl-shell-action);color:white}
+  :is(.paper-card,#paper-frames iframe,#teamlead-preview-policy){background:var(--kcl-shell-paper);border-color:var(--kcl-shell-line);color:var(--kcl-shell-ink)}
+  :is(.paper-card p,.paper-person small,.paper-message,#teamlead-preview-policy p){color:var(--kcl-shell-muted)}
+
+  /* Public athlete report: the same palette, without altering its content. */
+  #pResult :is(.result-affil,.comment-label,.smart-tag-title,.intro-text,.tie-rule,.rank-box small,.score-item-sub,.no-score,.competition-combined-meta,.score-card-meta,.pdf-note){color:var(--kcl-shell-muted)}
+  #pResult :is(.comment-text,.smart-tag-label,.score-item-val,.total-score,.judge-name,.intro-title,.rank-box b,.summary-scope){color:var(--kcl-shell-ink)}
+  #pResult :is(.ikrc-score-unit-note,#admin-preview-notice,.total-score > span){color:var(--kcl-shell-muted)!important}
+  #pResult :is(.smart-tag-box,.no-score,.report-intro){background:var(--kcl-shell-paper);border-color:var(--kcl-shell-line)}
+  #pResult :is(.smart-tag-chip,.report-label,.round-badge,.reviewed-pill){background:var(--kcl-shell-tint);color:var(--kcl-shell-ink);border-color:var(--kcl-shell-line)}
+  #pResult :is(.smart-tag-row,.score-card-header){border-color:var(--kcl-shell-line)}
+  #pResult .score-meter{background:#d5d5dd}
+  #pResult .score-meter-fill{background:var(--kcl-shell-action)}
+  #pResult .ktcc-debrief-picker{background:var(--kcl-shell-tint);border-color:var(--kcl-shell-line)}
+  #pResult .ktcc-debrief-picker button{color:var(--kcl-shell-ink)}
+  #pResult .ktcc-debrief-picker button[aria-pressed=true]{background:var(--kcl-shell-action);border-color:var(--kcl-shell-action);color:#fff}
+  #pResult .kcac-final-penalty{background:var(--kcl-warning-paper);border-color:#ad782a;color:var(--kcl-warning-ink)}
+
+  body[data-kcl-page=camera]{--panel:var(--kcl-shell-paper);--line:var(--kcl-shell-line);--warn:var(--kcl-warning-paper);--danger:var(--kcl-error-ink)}
+  body[data-kcl-page=camera] .stage{background:var(--kcl-shell-tint)}
+  body[data-kcl-page=camera] .status{background:var(--kcl-shell-bg)}
+  :is(.kcr-station-comparison,.kcr-comparison-comments article){background:var(--kcl-shell-paper);border-color:var(--kcl-shell-line)}
+  .kcr-comparison-table-wrap :is(caption,thead th){background:var(--kcl-shell-tint);color:var(--kcl-shell-ink)}
+  :is(.kcr-comparison-note,.kcr-comparison-summary span,.kcr-comparison-table-wrap small,.kcr-comparison-comments small,.kcr-score-delta){color:var(--kcl-shell-muted)}
+  .kcr-review-cup-navigation button,.kcr-review-comparison-actions button{background:var(--kcl-shell-paper)}
+  .kcr-comparison-refresh,.review-compare-btn{background:var(--kcl-shell-tint);color:var(--kcl-shell-ink);border-color:var(--kcl-shell-edge)}
+  @media(max-width:420px){
+    #pTeam .admin-comp-actions:not(.kcl-team-save){grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    #pTeam .team-actions>button{padding-inline:7px;font-size:13px}
+  }
+}

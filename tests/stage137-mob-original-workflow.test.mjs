@@ -110,12 +110,14 @@ assert.equal(calibrationContext.canCalibrationCode_("MOB"), false);
 calibrationContext.isHeadRoleForCode_ = () => true;
 assert.equal(calibrationContext.canCalibrationCode_("MOB"), true);
 
-const teamPanelSource = functionSource(assessment, "loadTeamPanel");
-assert.match(teamPanelSource, /mobHeadCard/);
-assert.match(teamPanelSource, /MOB 헤드 켈리브레이션 입력/);
-assert.match(teamPanelSource, /mobHeadCard \? ''/);
-assert.match(teamPanelSource, /반려된 평가 수정' : '내 평가 검수/);
-assert.match(teamPanelSource, /if \(judgeReview\) judgeReview\.onclick/);
+// Mixed-role accounts now enter their judging assignment via that competition's hub.
+const judgingMenu = functionSource(assessment, "updateSelectReviewButton_");
+assert.match(judgingMenu, /isMobHeadEntry/);
+assert.match(judgingMenu, /MOB 헤드 켈리브레이션 입력/);
+assert.match(judgingMenu, /!isMobHeadEntry/);
+assert.match(judgingMenu, /내 평가 검수/);
+assert.match(judgingMenu, /반려된 평가 수정/);
+assert.match(assessment, /id="btn-review"[^>]*onclick="goReview\(\)"/);
 assert.match(functionSource(assessment, "adminRenderRunCards_"), /센서리 헤드 켈리브레이션 입력/);
 assert.match(functionSource(assessment, "adminRenderRunCards_"), /테크니컬 헤드 켈리브레이션 입력/);
 assert.doesNotMatch(assessment, /id="mob-cal-scope-(?:team|all)"/);

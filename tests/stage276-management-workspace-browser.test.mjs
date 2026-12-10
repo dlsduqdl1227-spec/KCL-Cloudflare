@@ -39,19 +39,20 @@ try{
  await page.locator('#tabbtn-admins').press('Home');assert.equal(await page.locator('#tabbtn-players').getAttribute('aria-selected'),'true');
  for(const width of [360,390,768,1440]){await page.setViewportSize({width,height:1000});await page.evaluate(()=>window.scrollTo(0,0));const state=await inspectPage(page);assert.equal(state.pageOverflow,false,JSON.stringify(state));assert.deepEqual(state.brokenImages,[]);await page.screenshot({path:'tmp/stage276-qa/registry-'+width+'.png'});}
  await page.setViewportSize({width:390,height:950});await page.getByRole('button',{name:'선수·팀 추가',exact:true}).click();assert.equal((await inspectPage(page)).pageOverflow,false);await page.screenshot({path:'tmp/stage276-qa/registration-modal-mobile.png'});await page.locator('#registry-editor-dialog .workspace-close').click();
- const ops=await qa.page(390,950);await ops.goto(qa.origin+'/assessment/');await ops.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);await ops.locator('#admin-workspace-competition option[value=MOB]').waitFor({state:'attached'});
- await ops.locator('#admin-workspace-competition').selectOption('MOB');assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition]:not([hidden])').count(),1);assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=MOB]').isVisible(),true);
+ const ops=await qa.page(390,950);await ops.goto(qa.origin+'/assessment/');await ops.evaluate(a=>{_judge=a;loadAdminPanel();},api.actor);
+ const choose=code=>ops.locator('#admin-workspace-competition button[data-kcl-code="'+code+'"]').click();
+ await choose('MOB');assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition]:not([hidden])').count(),1);assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=MOB]').isVisible(),true);
  await ops.locator('#admin-tab-config').click();assert.equal(await ops.locator('#admin-config-card-MOB').isVisible(),true);assert.equal(await ops.locator('#admin-config-card-KBC').isVisible(),false);
  await ops.locator('#admin-tab-run').click();await ops.locator('#admin-comp-list [data-workspace-competition=MOB] .workspace-operation-extras summary').click();assert.equal(await ops.locator('#admin-comp-list [data-workspace-competition=MOB] [data-act=mob-tech-head]').isVisible(),true);
  for(const code of ['IKRC','KCR']){
-  await ops.locator('#admin-workspace-competition').selectOption(code);
+  await choose(code);
   const card=ops.locator('#admin-comp-list [data-workspace-competition='+code+']');
   assert.equal(await card.locator('[data-act=eval]').isVisible(),true,code+' primary evaluation must not be hidden under operations tools');
   assert.equal(await card.locator('[data-act=review]').isVisible(),true,code+' primary review must remain visible');
  }
- await ops.locator('#admin-workspace-competition').selectOption('MOB');
+ await choose('MOB');
  for(const width of [390,768,1440]){await ops.setViewportSize({width,height:1000});assert.equal((await inspectPage(ops)).pageOverflow,false);await ops.screenshot({path:'tmp/stage276-qa/operations-'+width+'.png'});}
- await ops.setViewportSize({width:390,height:1000});await ops.locator('#admin-tab-config').click();await ops.screenshot({path:'tmp/stage276-qa/config-mobile.png',fullPage:true});await ops.locator('#admin-workspace-competition').selectOption('KCR');await ops.screenshot({path:'tmp/stage276-qa/config-stations-mobile.png',fullPage:true});assert.equal((await inspectPage(ops)).pageOverflow,false);
+ await ops.setViewportSize({width:390,height:1000});await ops.locator('#admin-tab-config').click();await ops.screenshot({path:'tmp/stage276-qa/config-mobile.png',fullPage:true});await choose('KCR');await ops.screenshot({path:'tmp/stage276-qa/config-stations-mobile.png',fullPage:true});assert.equal((await inspectPage(ops)).pageOverflow,false);
  const home=await qa.page(390,950);await home.goto(qa.origin+'/admin/');await home.evaluate(a=>showAdmin(a),api.actor);assert.equal(await home.locator('#adminMain a.admin-card').count(),3);assert.equal((await inspectPage(home)).pageOverflow,false);await home.screenshot({path:'tmp/stage276-qa/admin-home-mobile.png'});
  for(const p of [page,ops,home]){assert.deepEqual(p.qaErrors,[]);assert.deepEqual(p.qaMissing,[]);}
  console.log('Stage276 management UX: clear competition selector and counted tabs, add/edit dialogs, explicit bulk permanent change, protected KCR, utilities, keyboard navigation, one-competition operation cards and responsive admin portal passed.');

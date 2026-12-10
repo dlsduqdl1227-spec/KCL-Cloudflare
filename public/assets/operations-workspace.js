@@ -1,24 +1,59 @@
 (function(){
  'use strict';
  var panel=document.querySelector('#pAdmin .admin-console-inner');if(!panel)return;
- var selected='',title=panel.querySelector('h2');
+ var selected='',teamSelected='',title=panel.querySelector('h2');
+ function renderPicker(group,cfgs,active,choose){
+  var signature=JSON.stringify(cfgs.map(function(c){return [c.code,c.name];}));
+  if(group.dataset.options!==signature){
+   group.replaceChildren();
+   cfgs.forEach(function(c){
+    var button=document.createElement('button');button.type='button';button.dataset.kclCode=c.code;
+    var comp=window.KCLCompetitions&&KCLCompetitions.get(c.code);
+    var shortName=comp?comp.label:(c.name||'대회');
+    var code=document.createElement('strong'),name=document.createElement('small');
+    code.textContent=c.code;name.textContent=shortName;button.append(code,name);
+    button.setAttribute('aria-label',c.code+' '+shortName);
+    group.appendChild(button);
+   });
+   group.dataset.options=signature;
+  }
+  Array.from(group.children).forEach(function(button){
+   button.setAttribute('aria-pressed',String(button.dataset.kclCode===active));
+   button.onclick=function(){choose(button.dataset.kclCode);};
+  });
+ }
  var nav=document.createElement('nav');nav.className='workspace-operations-nav';nav.setAttribute('aria-label','운영센터 이동');
  [['/admin/','운영센터 홈'],['/registry/','등록·데이터 관리'],['/assessment/?admin=1','대회 운영'],['/debriefing/?from=admin&preview=1','디브리핑 확인']].forEach(function(pair){var a=document.createElement('a');a.href=pair[0];a.textContent=pair[1]==='등록·데이터 관리'?'등록·데이터':pair[1]==='디브리핑 확인'?'디브리핑':pair[1];a.setAttribute('aria-label',pair[1]);if(pair[1]==='대회 운영')a.setAttribute('aria-current','page');nav.appendChild(a);});title.before(nav);
- var context=document.createElement('div');context.className='workspace-operation-context';var label=document.createElement('label');label.textContent='작업할 대회';var select=document.createElement('select');select.id='admin-workspace-competition';select.setAttribute('aria-label','운영할 대회 선택');label.appendChild(select);context.appendChild(label);var note=document.createElement('span');note.textContent='선택한 대회의 평가와 설정만 표시합니다.';context.appendChild(note);panel.querySelector('.admin-tabs').before(context);
- select.onchange=function(){selected=select.value;filter();};
+ var context=document.createElement('section');context.className='workspace-operation-context';context.setAttribute('aria-label','운영 대회');
+ var label=document.createElement('h3');label.className='kcl-context-label';label.textContent='운영할 대회';context.appendChild(label);
+ var picker=document.createElement('div');picker.id='admin-workspace-competition';picker.className='kcl-competition-switch';picker.setAttribute('role','group');picker.setAttribute('aria-label','운영할 대회 선택');context.appendChild(picker);
+ var note=document.createElement('p');note.className='kcl-context-note';note.setAttribute('role','status');context.appendChild(note);document.getElementById('admin-sub').after(context);
  var security=document.getElementById('login-security-card'),common=document.createElement('details');common.className='workspace-common-settings';var summary=document.createElement('summary');summary.textContent='전체 로그인 보안번호 관리';common.appendChild(summary);common.appendChild(security);panel.appendChild(common);
  document.getElementById('admin-permission-guide').textContent='명단 등록·수정은 등록·데이터 관리에서, 평가 확인·순위·스테이션은 이 화면에서 관리합니다.';
  document.getElementById('admin-tab-run').textContent='평가·결과';document.getElementById('admin-tab-config').textContent='대회 설정';
  panel.querySelectorAll('.admin-footer-actions button').forEach(function(button){if(button.textContent==='등록·데이터 관리')button.remove();else if(button.textContent==='관리 정보 새로고침')button.textContent='새로고침';});
  var health=document.getElementById('server-health-card');document.getElementById('admin-comp-list').after(health);
+ var utilities=document.createElement('div');utilities.className='workspace-global-tools';
+ utilities.append(panel.querySelector('a[href^="/kcr-class/"]'),document.getElementById('all-backup-tools'));
+ common.before(utilities);
  panel.querySelectorAll('#admin-section-run>.admin-section').forEach(function(heading){heading.remove();});
- function filter(){panel.querySelectorAll('[data-workspace-competition]').forEach(function(card){card.hidden=card.dataset.workspaceCompetition!==selected;});}
+ function selectAdminCompetition(code){selected=code;refresh();}
+ function filter(){
+  panel.querySelectorAll('[data-workspace-competition]').forEach(function(card){card.hidden=card.dataset.workspaceCompetition!==selected;card.dataset.kclCode=card.dataset.workspaceCompetition;});
+  var code=encodeURIComponent(selected);
+  nav.children[1].href='/registry/'+(code?'?comp='+code:'');
+  nav.children[3].href='/debriefing/?from=admin&preview=1'+(code?'&comp='+code:'');
+ }
  function refresh(){
   var cfgs=(_adminConsole&&_adminConsole.configs)||_configs||[];
-  var signature=JSON.stringify(cfgs.map(function(c){return [c.code,c.name];}));
-  if(select.dataset.options!==signature){select.textContent='';cfgs.forEach(function(c){var option=document.createElement('option');option.value=c.code;option.textContent=c.code+' · '+c.name;select.appendChild(option);});select.dataset.options=signature;}
-  if(!cfgs.some(function(c){return c.code===selected;}))selected=cfgs.some(function(c){return _selComp&&c.code===_selComp.code;})?_selComp.code:cfgs[0]&&cfgs[0].code||'';
-  select.value=selected;
+  if(!cfgs.some(function(c){return c.code===selected;})){
+   var requested=requestedCompetitionCode_();
+   var initial=cfgs.find(function(c){return c.code===requested;})||cfgs.find(function(c){return _selComp&&c.code===_selComp.code;})||cfgs[0];
+   selected=initial?initial.code:'';
+  }
+  renderPicker(picker,cfgs,selected,selectAdminCompetition);
+  var current=cfgs.find(function(c){return c.code===selected;});
+  note.textContent=current?current.code+' · '+(current.name||current.code):'대회를 불러오는 중입니다.';
   document.querySelectorAll('#admin-comp-list>.admin-comp-card').forEach(function(card){
    var actions=card.querySelector('.admin-comp-actions');if(!actions||card.querySelector('.workspace-operation-extras'))return;
    var extras=document.createElement('details');extras.className='workspace-operation-extras';var caption=document.createElement('summary');caption.textContent='심사 도구·스테이션·백업';extras.appendChild(caption);var more=document.createElement('div');more.className='admin-comp-actions';extras.appendChild(more);
@@ -26,6 +61,37 @@
   });
   filter();
  }
+ // Team tools keep their existing nodes, IDs and event handlers. The quick
+ // actions stay first; editing a competition's settings is an explicit step.
+ function arrangeTeamCard(card) {
+  var actions=card.querySelector('.team-actions');if(!actions||card.querySelector('.kcl-team-settings'))return;
+  var settings=document.createElement('details');settings.className='kcl-team-settings';
+  var summary=document.createElement('summary');summary.textContent='운영 설정';settings.appendChild(summary);
+  Array.from(card.children).slice(1,Array.prototype.indexOf.call(card.children,actions)).forEach(function(node){settings.appendChild(node);});
+  var save=actions.querySelector('[data-act=save-cfg]');
+  if(save){var controls=document.createElement('div');controls.className='admin-comp-actions kcl-team-save';controls.appendChild(save);settings.appendChild(controls);}
+  actions.after(settings);
+ }
+ window.finishTeamWorkspace_=function(cfgs,loading){
+  var group=document.getElementById('team-workspace-competition'),heading=document.getElementById('team-workspace-title'),classLink=document.getElementById('kcr-team-class-link');
+  var requested=requestedCompetitionCode_(),first=cfgs.find(function(c){return c.code===requested;})||cfgs[0];
+  var initial=cfgs.some(function(c){return c.code===teamSelected;})?teamSelected:(first?first.code:'');
+  var cards=Array.from(document.querySelectorAll('#team-comp-list [data-team-competition]'));
+  cards.forEach(arrangeTeamCard);
+  group.hidden=cfgs.length<2;
+  function choose(code){
+   var cfg=cfgs.find(function(c){return c.code===code;});
+   var active=cfg?cfg.code:'';
+   if(!loading)teamSelected=active;
+   renderPicker(group,cfgs,active,choose);
+   heading.textContent=cfg?cfg.code+' 대회 운영':'담당 대회 운영';
+   heading.dataset.kclCode=active;
+   cards.forEach(function(card){card.hidden=card.dataset.teamCompetition!==active;});
+   classLink.hidden=active!=='KCR'||!isTeamLeaderForCode_('KCR');
+   classLink.style.display=classLink.hidden?'none':'';
+  }
+  choose(initial);
+ };
  for(const name of ['adminRenderRunCards_','adminRenderConfigList_']){var original=window[name];window[name]=(function(fn){return function(){var result=fn.apply(this,arguments);refresh();return result;};})(original);}
  refresh();
 })();

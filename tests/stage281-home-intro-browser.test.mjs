@@ -5,7 +5,7 @@ import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 const qa=await createBrowserFixture(),out='tmp/stage281-qa';fs.mkdirSync(out,{recursive:true});
 const visibleHome=async page=>{
  assert.equal(await page.locator('.home-shell').evaluate(el=>getComputedStyle(el).opacity),'1');
- assert.equal(await page.locator('.home-actions a').count(),3);
+ assert.equal(await page.locator('.home-competitions a').count(),7);
  assert.equal((await inspectPage(page)).pageOverflow,false);
  assert.deepEqual(page.qaErrors,[]);
 };
@@ -37,6 +37,6 @@ try{
  const liveMotion=await qa.page();await liveMotion.goto(qa.origin+'/');await liveMotion.emulateMedia({reducedMotion:'reduce'});await liveMotion.waitForFunction(()=>!document.documentElement.classList.contains('kcl-home-intro'));await visibleHome(liveMotion);await liveMotion.close();
  const click=await qa.page();await click.addInitScript(()=>{localStorage.setItem('kclAssessmentSession','{"judgeToken":"KEEP_EXISTING_SESSION"}');localStorage.setItem('kcl.evalDraft.qa','KEEP_EXISTING_SCORES_AND_COMMENTS');});await click.goto(qa.origin+'/');
  assert.equal(await click.evaluate(()=>localStorage.getItem('kclAssessmentSession')),'{"judgeToken":"KEEP_EXISTING_SESSION"}');assert.equal(await click.evaluate(()=>localStorage.getItem('kcl.evalDraft.qa')),'KEEP_EXISTING_SCORES_AND_COMMENTS');
- await click.locator('.home-actions a').first().click();assert.equal(new URL(click.url()).pathname,'/assessment/','intro must never block navigation');await click.close();
+ await click.locator('.home-competitions a').first().click();assert.equal(new URL(click.url()).pathname,'/competition/','intro must never block navigation');assert.equal(new URL(click.url()).searchParams.get('comp'),'KBC');await click.close();
  console.log('Stage281: centered existing KCL logo, progressive fade/home reveal at 360/768/1440px, once-per-tab, keyboard/click skip, reduced motion, no-JS/CSS/image fail-open and existing session/draft preservation passed.');
 }finally{await qa.close();}

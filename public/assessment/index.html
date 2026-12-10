@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="format-detection" content="telephone=no">
 <title>KCL 대회 평가·운영</title>
 <meta name="description" content="KCL 대회별 심사, 내 평가 검수, 순위 및 운영 관리 화면입니다.">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#101012">
+<meta name="theme-color" content="#f5f5f7">
 <style>
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
 
@@ -2024,6 +2024,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/shared-sensory-tags.js?v=228"></script>
 <script src="/assets/vendor/qrcode.min.js?v=stage112"></script>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
+<script src="/assets/competition-catalog.js?v=327"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <script src="/assets/all-competition-backup.js?v=319"></script>
 <script src="/assets/final-evaluation-workflow.js?v=322"></script>
@@ -2031,8 +2032,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=258">
 <script defer src="/assets/kcl-ui.js?v=213"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
-<link rel="stylesheet" href="/assets/admin-appearance.css?v=278">
-<script defer src="/assets/operations-workspace.js?v=283"></script>
+<link rel="stylesheet" href="/assets/admin-appearance.css?v=327">
+<script defer src="/assets/operations-workspace.js?v=327"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=246">
@@ -2044,14 +2045,16 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=260">
 <script src="/assets/operational-health.js?v=259"></script>
-<link rel="stylesheet" href="/assets/kcl-appearance.css?v=278">
+<link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
 <script defer src="/assets/ktcc-finals.js?v=312"></script>
 <link rel="stylesheet" href="/assets/paper-entry.css?v=304">
 <script defer src="/assets/paper-entry.js?v=304"></script>
-<link rel="stylesheet" href="/assets/kcl-refinement.css?v=280">
-<link rel="stylesheet" href="/assets/kcl-shell.css?v=322">
+<link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
+<link rel="stylesheet" href="/assets/kcl-shell.css?v=327">
+<link rel="stylesheet" href="/assets/competition-portal.css?v=327">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
+<link rel="stylesheet" href="/assets/competition-screen.css?v=327">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
 </head>
 <body>
@@ -2109,21 +2112,22 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 
 <!-- 1: 로그인 -->
 <div id="pLogin" class="panel kcl-entry-panel active">
-  <h2>대회 평가 로그인</h2>
-  <p style="text-align:center;color:var(--muted);margin-bottom:32px;font-size:13px;line-height:1.6">
+  <a id="judge-entry-context" class="kcl-entry-context" href="/" hidden></a>
+  <h2 id="judge-entry-title">심사·운영 로그인</h2>
+  <p id="judge-entry-help" style="text-align:center;color:var(--muted);margin-bottom:24px;font-size:13px;line-height:1.6">
     등록된 이름과 연락처, 관리자가 설정한 보안번호로 로그인해주세요.
   </p>
   <form onsubmit="event.preventDefault();doLogin()">
     <div class="kcl-login-field"><label class="kcl-field-label" for="inp-name">이름</label><input type="text" id="inp-name" placeholder="등록된 이름" autocomplete="name"></div>
     <div class="kcl-login-field"><label class="kcl-field-label" for="inp-phone">연락처</label><input type="tel" id="inp-phone" placeholder="등록된 연락처" inputmode="numeric" autocomplete="tel"></div>
     <div class="kcl-login-field"><label class="kcl-field-label" for="inp-security-code">보안번호</label><input type="password" id="inp-security-code" placeholder="관리자가 안내한 번호 (설정 시 필수)" inputmode="numeric" maxlength="8" autocomplete="one-time-code" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div>
-    <button class="btn" id="judge-login-button" type="submit">평가 / 운영 로그인</button>
+    <button class="btn" id="judge-login-button" type="submit">로그인</button>
   </form>
 </div>
 
 <!-- 2: 대회 선택 -->
 <div id="pSelect" class="panel kcl-entry-panel">
-  <h2>대회 선택</h2>
+  <h2 id="judge-workspace-title">대회 선택</h2>
   <p style="text-align:center;color:var(--text-3);margin-bottom:24px;font-size:14px" id="sel-sub"></p>
   <div id="comp-list"></div>
   <div class="divider"></div>
@@ -2135,7 +2139,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <button class="btn-outline" id="btn-calibration" style="display:none" onclick="goCalibrationResults()">심사 켈리브레이션</button>
   <button class="btn-outline" id="btn-ikrc-seed-vote" style="display:none" onclick="openIkrcSeedToCup_(_selComp)">Seed to Cup 운영 / 결과</button>
   <button class="btn-danger" onclick="doLogout()">로그아웃</button>
-  <a class="kcl-security-link" href="/kcr-class/?view=exam">KCR 이론시험 응시</a>
+  <a id="judge-class-exam-link" class="kcl-security-link" href="/kcr-class/?view=exam">KCR 이론시험 응시</a>
 </div>
 
 <!-- 3: 관리자 -->
@@ -2211,11 +2215,10 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <!-- 3-2: 팀장 -->
 <div id="pTeam" class="panel">
   <div class="admin-console-inner">
-    <h2>대회 팀장</h2>
+    <h2 id="team-workspace-title">담당 대회 운영</h2>
     <p style="text-align:center;color:var(--text-3);margin-bottom:24px;font-size:14px" id="team-sub"></p>
+    <div id="team-workspace-competition" class="kcl-competition-switch" aria-label="팀장 담당 대회 선택" role="group" hidden></div>
     <a class="kcl-security-link" id="kcr-team-class-link" href="/kcr-class/?view=questions" hidden style="display:none">KCR 시험 문제</a>
-    <div class="review-edit-help">담당 대회의 평가 구분과 진행 단계를 선택해 오픈·마감할 수 있습니다. 디브리핑 공개와 순위·검수도 여기서 관리합니다.</div>
-    <div class="admin-section">담당 대회 운영 / 순위 / 검수</div>
     <div id="team-comp-list"></div>
     <div class="divider"></div>
     <div class="admin-footer-actions single">
@@ -5050,8 +5053,24 @@ function requestedCompetitionCode_() {
   } catch(e) {}
   return '';
 }
-function isTeamEntry_() {
-  return new URLSearchParams(window.location.search).get('team') === '1';
+function requestedAssessmentWorkspace_() {
+  var query=new URLSearchParams(location.search);
+  if(query.get('team')==='1')return 'team'; // Existing official-site team links.
+  var workspace=query.get('workspace');
+  return workspace==='team'||workspace==='judge'?workspace:'';
+}
+function requestedCompetitionHub_() {
+  var comp=window.KCLCompetitions&&KCLCompetitions.get(requestedCompetitionCode_());
+  return comp?KCLCompetitions.hub(comp.code):'/';
+}
+function setupCompetitionEntry_() {
+  var comp=window.KCLCompetitions&&KCLCompetitions.get(requestedCompetitionCode_());
+  if(!comp)return;
+  var team=requestedAssessmentWorkspace_()==='team',context=document.getElementById('judge-entry-context');
+  context.href=KCLCompetitions.hub(comp.code);context.dataset.kclCode=comp.code;
+  context.textContent=comp.code+' · '+comp.label;context.hidden=false;
+  document.getElementById('judge-entry-title').textContent=team?'팀장 운영 로그인':'심사 로그인';
+  document.getElementById('judge-entry-help').textContent=team?'담당 대회로 등록된 팀장 계정으로 로그인하세요.':'등록된 이름과 연락처로 로그인하세요. 보안번호가 설정된 경우 함께 입력해주세요.';
 }
 function judgeEntryUrl_(cfg) {
   var code = String(cfg && cfg.code || '').trim().toUpperCase();
@@ -5155,9 +5174,8 @@ function goBackContext_() {
   if (activeId === 'pReviewEdit') { backToReviewList(); return false; }
   if (activeId === 'pRankingDetail') { backToRanking(); return false; }
   if (activeId === 'pReview' || activeId === 'pRanking' || activeId === 'pIkrcSeed') { showPanel(adminHomePanel_()); return false; }
-  if (activeId === 'pAdmin' && isAdminCenterEntry_()) { window.location.href = '/'; return false; }
-  if (activeId === 'pTeam' || activeId === 'pSelect') { window.location.href = '/'; return false; }
-  if (activeId === 'pLogin') { window.location.href = '/'; return false; }
+  if (activeId === 'pAdmin' && isAdminCenterEntry_()) { window.location.href = '/admin/'; return false; }
+  if (['pAdmin','pTeam','pSelect','pLogin'].indexOf(activeId)>=0) { window.location.href=requestedCompetitionHub_(); return false; }
   if (!confirmLeavingWork_('이전 화면으로 이동')) return false;
   showPanel(adminHomePanel_());
   return false;
@@ -5527,6 +5545,7 @@ function updateSelectReviewButton_() {
   var isMobMenu = resultCode === 'MOB';
   var isMobHeadEntry = isMobMenu && isHeadRoleForCode_(code) && !isTeamLeaderForCode_(code) && !isAdminRole();
   if (evalBtn) {
+    evalBtn.disabled = !_selComp;
     evalBtn.style.display = isKcrMenu ? 'none' : 'block';
     evalBtn.textContent = isMobHeadEntry ? 'MOB 헤드 켈리브레이션 입력' : '대회 평가 시작';
   }
@@ -6017,13 +6036,15 @@ function clearAdminRoleOverride_(code) {
   if (code && _adminRoleOverride) delete _adminRoleOverride[code];
 }
 function adminHomePanel_() {
-  if (isTeamEntry_()) return 'pTeam';
-  return isAdminRole() ? 'pAdmin' : (isTeamLeaderRole() ? 'pTeam' : 'pSelect');
+  var workspace=requestedAssessmentWorkspace_();
+  if(workspace==='team')return 'pTeam';
+  if(isAdminRole())return 'pAdmin';
+  return workspace!=='judge'&&isTeamLeaderRole()?'pTeam':'pSelect';
 }
 function loadAssessmentHome_() {
-  var panel = adminHomePanel_();
-  if (panel === 'pAdmin') loadAdminPanel();
-  else if (panel === 'pTeam') loadTeamPanel();
+  var panel=adminHomePanel_();
+  if(panel==='pAdmin')loadAdminPanel();
+  else if(panel==='pTeam')loadTeamPanel();
   else loadSelectPanel();
 }
 function goHomePanel_() {
@@ -6465,66 +6486,45 @@ function teamSaveCompetitionConfig(cfg) {
 // ══════════════════════════════════════════
 // 팀장 - 담당 대회 순위 + 검수
 // ══════════════════════════════════════════
+var _teamLoadGeneration=0;
 function loadTeamPanel() {
   _adminRoleOverride = {};
-  var requestedCode = isTeamEntry_() ? requestedCompetitionCode_() : null;
-  var wrap = document.getElementById('team-comp-list');
+  var wrap=document.getElementById('team-comp-list'),generation=++_teamLoadGeneration,token=_judge.judgeToken;
+  var scoped=requestedAssessmentWorkspace_()==='team',requestedCode=scoped?requestedCompetitionCode_():null;
+  function isCurrent(){return generation===_teamLoadGeneration&&_judge.judgeToken===token&&adminHomePanel_()==='pTeam';}
+  function failure(message){
+    if(!isCurrent())return;
+    hideOverlay();
+    var note=document.createElement('p');note.className='kcl-context-note';note.setAttribute('role','status');
+    note.textContent=message||'설정을 불러오지 못했습니다.';
+    wrap.replaceChildren(note);
+    if(!message){
+      var retry=document.createElement('button');retry.type='button';retry.className='btn-outline';
+      retry.textContent='담당 대회 다시 불러오기';retry.onclick=loadTeamPanel;wrap.appendChild(retry);
+    }
+    showPanel('pTeam');
+  }
   wrap.replaceChildren();
-  var classLink=document.getElementById('kcr-team-class-link');
-  if(classLink){classLink.hidden=!isTeamLeaderForCode_('KCR')||(requestedCode!==null&&requestedCode!=='KCR');classLink.style.display=classLink.hidden?'none':'';}
+  if(typeof finishTeamWorkspace_==='function')finishTeamWorkspace_([],true);
   document.getElementById('team-sub').innerHTML =
     judgeIdentityHtml(_judge.role || '팀장');
 
   showOverlay();
-  var run = google.script.run
+  google.script.run
     .withSuccessHandler(function(res) {
+      if(!isCurrent())return;
       hideOverlay();
-      if (!res || !res.success) {
-        if (requestedCode !== null) wrap.textContent = (res && res.message) || '담당 대회 설정을 불러오지 못했습니다.';
-        else toast((res && res.message) || '설정을 불러오지 못했습니다', true);
-        showPanel('pTeam');
-        return;
-      }
+      if (!res || !res.success) { failure(res&&res.message);return; }
       _configs = res.configs || [];
-      var activeConfigs = filterConfigsByAccessAll_(_configs);
-      if (requestedCode !== null) activeConfigs = activeConfigs.filter(function(c) {
-        return String(c.code).toUpperCase() === requestedCode && isTeamLeaderForCode_(requestedCode);
+      wrap.innerHTML = '';
+      var activeConfigs = filterConfigsByAccessAll_(_configs).filter(function(cfg){
+        return isTeamLeaderForCode_(cfg.code)&&(!scoped||cfg.code===requestedCode);
       });
       if (activeConfigs.length === 0) {
         wrap.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px;font-size:14px">담당 대회가 없습니다.<br>운영탭의 담당대회 열을 확인해주세요.</p>';
       } else {
         activeConfigs.forEach(function(c) {
           var cardCode = String(c.code || '').toUpperCase();
-          var cardTeamLead = isTeamLeaderForCode_(cardCode);
-          if (!cardTeamLead) {
-            var cardHead = isHeadRoleForCode_(cardCode);
-            var mobHeadCard = cardHead && cardCode === 'MOB';
-            var judgeCard = document.createElement('div');
-            judgeCard.className = 'admin-comp-card';
-            judgeCard.innerHTML =
-              '<div class="admin-card-top">' + compLogoHtml(c.code, 'admin-card-logo') + '<div class="comp-card-text">' +
-                '<div class="admin-comp-name">' + escHtml(c.name || c.code) + '</div>' +
-                '<div class="admin-comp-round">현재 라운드: ' + escHtml(competitionRoundLabel_(c.code, c.currentRound, c.optionSettings)) + '</div>' +
-                '<div style="margin-top:6px">' + compTeamBadgeHtml(cardCode) + '</div>' +
-              '</div></div>' +
-              '<div class="review-edit-help" style="margin:10px 0">' + escHtml(roleTextForCode_(cardCode) || '심사위원') + ' 전용 메뉴입니다.</div>' +
-              '<div class="admin-comp-actions team-actions' + (cardCode === 'KCR' ? ' kcr-team-judge-actions' : '') + '">' +
-                (cardCode === 'KCR' ? '<button data-act="judge-cal-input">켈리브레이션</button>' + (cardHead ? '<button data-act="judge-cal-result">켈리브레이션 확인</button>' : '') : '') +
-                (cardCode === 'IKRC' ? '<button data-act="judge-cal-input">전체 켈리브레이션</button>' : '') +
-                '<button class="primary" data-act="judge-eval">' + (cardCode === 'KCR' ? '대회평가' : (mobHeadCard ? 'MOB 헤드 켈리브레이션 입력' : '대회 평가 시작')) + '</button>' +
-                (mobHeadCard ? '' : '<button data-act="judge-review">' + (cardCode !== 'KCR' && c.currentRound !== '예선' ? '반려된 평가 수정' : '내 평가 검수') + '</button>') +
-                (cardHead && (cardCode === 'MOB' || cardCode === 'IKRC') ? '<button data-act="judge-cal-result">' + (cardCode === 'MOB' ? 'MOB 심사 켈리브레이션' : '심사 켈리브레이션') + '</button>' : '') +
-              '</div>';
-            judgeCard.querySelector('[data-act="judge-eval"]').onclick = (function(cfg){ return function(){ _selComp = cfg; goEval(); }; })(c);
-            var judgeReview = judgeCard.querySelector('[data-act="judge-review"]');
-            if (judgeReview) judgeReview.onclick = (function(cfg){ return function(){ _selComp = cfg; goReview(); }; })(c);
-            var judgeCalInput = judgeCard.querySelector('[data-act="judge-cal-input"]');
-            if (judgeCalInput) judgeCalInput.onclick = (function(cfg){ return function(){ if (cfg.code === 'KCR') { _selComp=cfg; goCalibration('station'); } else managementOpenIkrcCalibrationInput_(cfg); }; })(c);
-            var judgeCalResult = judgeCard.querySelector('[data-act="judge-cal-result"]');
-            if (judgeCalResult) judgeCalResult.onclick = (function(cfg){ return function(){ _selComp = cfg; goCalibrationResults(); }; })(c);
-            wrap.appendChild(judgeCard);
-            return;
-          }
           var seedButton = isIkrcFinalConfig_(c) ? '<button data-act="ikrc-seed">Seed to Cup 운영 / 결과</button>' : '';
           var blindButton = cardCode === 'IKRC' ? '<button data-act="ikrc-blind">블라인드코드 · 선수 연결</button>' : '';
           var teamLeadHeadButtons = cardCode === 'MOB'
@@ -6544,6 +6544,8 @@ function loadTeamPanel() {
           var div = document.createElement('div');
           div.className = 'admin-comp-card';
           div.dataset.paperCode=c.code;
+          div.dataset.teamCompetition=cardCode;
+          div.dataset.kclCode=cardCode;
           div.innerHTML =
             '<div class="admin-card-top">' + compLogoHtml(c.code, 'admin-card-logo') + '<div class="comp-card-text">' +
               '<div class="admin-comp-name">' + escHtml(c.name) + '</div>' +
@@ -6618,11 +6620,11 @@ function loadTeamPanel() {
           wrap.appendChild(div);
         });
       }
+      if(typeof finishTeamWorkspace_==='function')finishTeamWorkspace_(activeConfigs);
       showPanel('pTeam');
     })
-    .withFailureHandler(function(err){ hideOverlay(); toast('설정을 불러오지 못했습니다: ' + ((err && err.message) || err || ''), true); showPanel('pTeam'); });
-  if (requestedCode === null) run.getConfig();
-  else run.getAdminConsoleData(adminActorPayload_(), requestedCode);
+    .withFailureHandler(function(){failure();})
+    .getAdminConsoleData(adminActorPayload_(),requestedCode);
 }
 
 // ══════════════════════════════════════════
@@ -6651,15 +6653,25 @@ function renderCompList() {
   wrap.innerHTML = '';
   var active = filterConfigsByAccess(_configs);
   var requestedCode = requestedCompetitionCode_();
+  var scoped=requestedAssessmentWorkspace_()==='judge'&&!!(window.KCLCompetitions&&KCLCompetitions.get(requestedCode));
+  if(scoped)active=active.filter(function(c){return String(c.code).toUpperCase()===requestedCode;});
+  if(!active.some(function(c){return c.code===(_selComp&&_selComp.code);}))_selComp=null;
+  var title=document.getElementById('judge-workspace-title');
+  title.textContent=scoped?requestedCode+' 심사':'대회 선택';
+  document.getElementById('judge-class-exam-link').hidden=scoped&&requestedCode!=='KCR';
 
   if (!active.length) {
-    wrap.innerHTML = '<p style="color:var(--muted);text-align:center;padding:20px;font-size:14px">담당 대회가 지정되지 않았습니다.<br>운영탭의 담당대회 열을 확인해주세요.</p>';
+    wrap.innerHTML = scoped
+      ? '<p class="kcl-context-note">선택한 대회가 아직 열리지 않았거나 계정에 심사 권한이 없습니다.</p><a class="kcl-inline-link" href="/">전체 대회</a>'
+      : '<p class="kcl-context-note">평가할 수 있는 대회가 없습니다. 담당 팀장에게 대회 배정을 확인해주세요.</p>';
+    updateSelectReviewButton_();
     return;
   }
 
   active.forEach(function(c) {
     var div = document.createElement('div');
     div.className = 'comp-card' + (_selComp && _selComp.code === c.code ? ' active' : '');
+    div.dataset.kclCode=c.code;
     div.innerHTML =
       '<div class="comp-card-top">' +
         compLogoHtml(c.code, 'comp-card-logo') +
@@ -6700,7 +6712,7 @@ function renderCompList() {
   if (requestedIndex >= 0) {
     _selComp = active[requestedIndex];
     Array.prototype.forEach.call(wrap.querySelectorAll('.comp-card'), function(card, index){ card.classList.toggle('active', index === requestedIndex); });
-    toast(_selComp.name + ' 대회가 QR 링크로 선택되었습니다.');
+    if(!scoped)toast(_selComp.name + ' 대회가 선택되었습니다.');
   } else if (active.length === 1) {
     _selComp = active[0];
     wrap.querySelector('.comp-card').classList.add('active');
@@ -17724,6 +17736,8 @@ function focusKcrStationManager_(button) {
   var card = button && button.closest ? button.closest('.admin-comp-card') : null;
   var panel = card && card.querySelector ? card.querySelector('[data-kcr-station-manager]') : null;
   if (!panel) { toast('KCR 스테이션 관리 영역을 찾지 못했습니다. 관리 정보를 새로고침해주세요.', true); return; }
+  var settings=panel.closest('.kcl-team-settings');
+  if(settings)settings.open=true;
   panel.classList.add('focused');
   try { panel.scrollIntoView({behavior:'smooth', block:'start'}); } catch(e) { panel.scrollIntoView(); }
   setTimeout(function(){
@@ -20661,6 +20675,7 @@ function bootAdminCenterEntry_() {
 
 function isPaperEntryFrame_(){return window.parent!==window&&new URLSearchParams(window.location.search).get('paperEntry')==='1';}
 renderLogoSlots();
+setupCompetitionEntry_();
 installBrowserBackGuard_();
 window.addEventListener('focus', function(){ refreshRegistryLiveState_(true); });
 document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') refreshRegistryLiveState_(true); });

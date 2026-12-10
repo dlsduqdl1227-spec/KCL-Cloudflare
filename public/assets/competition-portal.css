@@ -1,0 +1,94 @@
+@media screen {
+  [data-kcl-code=KBC]{--kcl-comp-accent:#876244}
+  [data-kcl-code=KTCC]{--kcl-comp-accent:#9a4940}
+  [data-kcl-code=MOC]{--kcl-comp-accent:#555e87}
+  [data-kcl-code=MOB]{--kcl-comp-accent:#75558c}
+  [data-kcl-code=KCR]{--kcl-comp-accent:#525464}
+  [data-kcl-code=IKRC]{--kcl-comp-accent:#5f663e}
+  [data-kcl-code=KCAC]{--kcl-comp-accent:#8e486a}
+  .kcl-site-back{display:inline-flex;align-items:center;min-height:44px;color:var(--kcl-shell-muted);font-size:14px;font-weight:650;text-decoration:none}
+  .home-shell{padding:clamp(22px,4.6vw,60px) 0 26px}
+  .home-intro{margin-bottom:18px}
+  .home-competition-nav{scroll-margin-top:12px}
+  .home-competitions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:0}
+  .home-competitions li{min-width:0}
+  .kcl-competition-card{
+    display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:11px;height:100%;
+    min-height:83px;padding:13px 12px;border:1px solid var(--kcl-shell-line);border-radius:16px;
+    background:var(--kcl-shell-paper);color:var(--kcl-shell-ink);text-decoration:none;
+    box-shadow:0 1px 2px #19192309;transition:border-color .15s,box-shadow .15s;
+  }
+  .kcl-competition-card:hover,.kcl-portal-action:hover{border-color:var(--kcl-shell-edge);box-shadow:0 4px 16px #1919230d}
+  .kcl-competition-logo,.kcl-portal-emblem{display:grid;place-items:center;border-radius:11px;background:#262629;border-bottom:3px solid var(--kcl-comp-accent,#80808a);overflow:hidden}
+  .kcl-competition-logo{width:42px;height:42px}
+  .kcl-competition-logo img{width:34px;height:34px;object-fit:contain;transform:scale(1.28)}
+  .kcl-competition-copy{display:grid;min-width:0;gap:2px}
+  .kcl-competition-copy strong{color:var(--kcl-comp-accent,var(--kcl-shell-ink));font-size:16px;line-height:1.25;letter-spacing:.015em;font-weight:750}
+  .kcl-competition-copy small{color:var(--kcl-shell-muted);font-size:13px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+  .kcl-competition-chevron{font-size:22px;color:var(--kcl-shell-muted);line-height:1}
+  .kcl-portal-extra{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;text-decoration:none;color:var(--kcl-shell-ink);padding:10px 14px;border:1px solid var(--kcl-shell-line);border-radius:12px;background:var(--kcl-shell-paper)}
+  .kcl-portal-extra:hover{background:var(--kcl-shell-tint)}
+  .home-exam{margin-top:14px;font-size:14px}
+  .home-portal-footer,.kcl-portal-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-top:10px;margin-top:16px;border-top:1px solid var(--kcl-shell-line)}
+  .home-portal-footer nav{display:flex;flex-wrap:wrap;gap:4px 14px}
+  .home-portal-footer nav a{display:inline-flex;align-items:center;min-height:44px;color:var(--kcl-shell-muted);text-decoration:none;font-size:13px}
+  .home-portal-footer nav a:hover{text-decoration:underline}
+  .kcl-portal-layout{width:min(760px,calc(100% - clamp(28px,8vw,80px)));margin-inline:auto;padding-block:clamp(24px,6vw,64px) 38px}
+  .kcl-portal-heading{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+  .kcl-portal-emblem{width:72px;height:72px;flex:none;border-radius:17px}
+  .kcl-portal-emblem img{width:56px;height:56px;object-fit:contain;transform:scale(1.28)}
+  .kcl-portal-heading h1{font-size:clamp(24px,4vw,37px);margin-bottom:3px}
+  .kcl-portal-code{font-size:13px;font-weight:750;letter-spacing:.08em;margin:0 0 3px;color:var(--kcl-comp-accent,var(--kcl-shell-muted))}
+  .kcl-portal-heading .kcl-lede{font-size:14px;line-height:1.45}
+  .kcl-portal-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+  .kcl-portal-action{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:96px;padding:16px;border:1px solid var(--kcl-shell-line);border-radius:17px;text-decoration:none;background:var(--kcl-shell-paper);color:var(--kcl-shell-ink)}
+  .kcl-portal-action strong,.kcl-portal-action small{display:block}
+  .kcl-portal-action strong{font-size:18px}
+  .kcl-portal-action small{color:var(--kcl-shell-muted);font-size:13px;margin-top:4px}
+  .kcl-portal-footer{justify-content:flex-end}
+  .kcl-portal-footer #portal-team{margin-right:auto}
+  :is(#pAdmin,#pTeam,.kcl-entry-panel) [hidden]{display:none!important}
+  .kcl-entry-context{display:inline-flex;align-items:center;min-height:44px;margin-bottom:8px;padding:7px 11px;border:1px solid var(--kcl-shell-line);border-left:3px solid var(--kcl-comp-accent,var(--kcl-shell-edge));border-radius:8px;color:var(--kcl-comp-accent,var(--kcl-shell-ink));background:var(--kcl-shell-bg);font-size:13px;font-weight:700;text-decoration:none}
+  .kcl-entry-context:hover{text-decoration:underline}
+  .kcl-context-label{font-size:16px;font-weight:700;line-height:1.4;margin:0}
+  .kcl-context-note{font-size:14px;color:var(--kcl-shell-muted);line-height:1.55;margin:0;overflow-wrap:anywhere}
+  #comp-list .kcl-context-note{margin:12px 0}
+  #debrief-public-status{margin:10px 0 16px}
+  .workspace-operation-context .kcl-competition-switch{flex-basis:100%}
+  #pTeam .kcl-competition-switch{margin-bottom:14px}
+  .kcl-competition-switch{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+  .kcl-competition-switch button{min-width:0;min-height:54px;margin:0;padding:6px 4px;display:grid;align-content:center;justify-items:center;gap:3px;border:1px solid var(--kcl-shell-line);border-bottom:3px solid var(--kcl-shell-line);border-radius:10px;background:var(--kcl-shell-paper);color:var(--kcl-shell-ink);text-align:center;cursor:pointer}
+  .kcl-competition-switch button:hover{background:var(--kcl-shell-bg)}
+  .kcl-competition-switch button[aria-pressed=true]{border-color:var(--kcl-comp-accent,var(--kcl-shell-edge));background:var(--kcl-shell-tint)}
+  .kcl-competition-switch strong{font-size:14px;line-height:1.2;color:var(--kcl-comp-accent,var(--kcl-shell-ink))}
+  .kcl-competition-switch small{font-size:11px;font-weight:550;line-height:1.25;color:var(--kcl-shell-muted);overflow-wrap:anywhere}
+  .kcl-team-settings{margin-top:16px;border-top:1px solid var(--kcl-shell-line)}
+  .kcl-team-settings summary{cursor:pointer;min-height:48px;padding:13px 3px;font-size:14px;font-weight:650;color:var(--kcl-shell-ink)}
+  .kcl-team-settings[open]>summary{margin-bottom:8px}
+  .kcl-team-settings .kcl-team-save{margin-top:12px;grid-template-columns:minmax(0,1fr)}
+  #pTeam .kcl-context-note{margin-bottom:12px}
+  #pTeam #kcr-team-class-link{margin-bottom:12px;min-height:44px}
+  @media(max-width:860px){
+    .home-competitions{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .kcl-competition-switch{grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @media(max-width:620px){
+    .home-competitions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .kcl-competition-card{min-height:67px;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:8px;border-radius:13px}
+    .kcl-competition-logo{width:34px;height:34px;border-radius:8px}
+    .kcl-competition-logo img{width:28px;height:28px}
+    .kcl-competition-chevron{display:none}
+    .kcl-competition-copy small{font-size:12px}
+    .home-intro h1{margin-bottom:5px}
+    .home-intro .kcl-lede{font-size:14px}
+    .home-portal-footer{margin-top:12px}
+  }
+  @media(max-width:480px){
+    .kcl-portal-actions{grid-template-columns:1fr;gap:8px}
+    .kcl-portal-action{min-height:72px;padding:12px 14px}
+    .kcl-portal-emblem{width:56px;height:56px;border-radius:13px}
+    .kcl-portal-emblem img{width:44px;height:44px}
+    .kcl-portal-heading{gap:12px}
+  }
+  @media(prefers-reduced-motion:reduce){.kcl-competition-card{transition:none}}
+}

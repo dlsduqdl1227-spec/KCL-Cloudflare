@@ -12,6 +12,9 @@
 /index.html
   Cache-Control: no-store
 
+/competition/*
+  Cache-Control: no-store
+
 /admin/*
   Cache-Control: no-store
 

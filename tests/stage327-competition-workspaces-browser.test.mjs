@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict';
+import {createAllDebriefFixture} from './helpers/all-debrief-fixture.mjs';
+import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
+import {auditTextContrast} from './helpers/contrast-audit.mjs';
+
+const api=await createAllDebriefFixture(),qa=await createBrowserFixture({apiHandler:api.handle,pagesHeaders:true});
+const mixed={name:'운영 동선 확인 계정',phone:'01077890001'};
+const single={name:'KCR 팀장 확인 계정',phone:'01077890002'};
+const macros=['competitions','scores','participants','operators'];
+const snapshot=()=>Object.fromEntries(macros.map(t=>[t,api.db.prepare('SELECT * FROM '+t+' ORDER BY rowid').all()]));
+const open=async(page,path)=>page.goto(qa.origin+path);
+async function login(page,u){
+ await page.locator('#inp-name').fill(u.name);
+ await page.locator('#inp-phone').fill(u.phone);
+ await page.locator('#judge-login-button').click();
+}
+try{
+ for(const [accountType,code,role] of [['TEAMLEAD','KCR','대회팀장'],['TEAMLEAD','KBC','대회팀장'],['JUDGE','MOB','센서리 헤드 심사위원']]){
+  await api.rpc('upsertOperatorAccount',{...mixed,accountType,access:code,role},api.actor);
+ }
+ await api.rpc('upsertOperatorAccount',{...single,accountType:'TEAMLEAD',access:'KCR',role:'대회팀장'},api.actor);
+ for(const code of ['KCR','MOB','KBC','KCAC'])await api.rpc('updateCompetitionAdminSettings',{code,isActive:true,debriefing:code==='MOB',currentRound:'예선'},api.actor);
+ const records=snapshot();
+ const page=await qa.page(360,850);
+ await open(page,'/competition/?comp=KCR');
+ await page.locator('#portal-team').click();
+ await page.locator('#judge-entry-context').waitFor();
+ assert.match(await page.locator('#judge-entry-context').innerText(),/KCR/);
+ await login(page,mixed);
+ await page.locator('#team-workspace-title[data-kcl-code=KCR]').waitFor();
+ assert.deepEqual(await page.locator('#team-comp-list [data-team-competition]').evaluateAll(ns=>ns.map(n=>n.dataset.teamCompetition)),['KCR']);
+ assert.equal(await page.locator('#team-workspace-competition').isVisible(),false);
+ await open(page,'/assessment/');await page.locator('#pTeam.active').waitFor();
+ assert.deepEqual(await page.locator('#team-workspace-competition button').evaluateAll(ns=>ns.map(n=>n.dataset.kclCode).sort()),['KBC','KCR']);
+ await page.locator('#team-workspace-competition [data-kcl-code=KCR]').click();
+ assert.equal(await page.locator('#team-comp-list [data-team-competition=MOB]').count(),0);
+ const visibleCards=()=>page.locator('#team-comp-list [data-team-competition]:visible').evaluateAll(ns=>ns.map(n=>n.dataset.teamCompetition));
+ assert.deepEqual(await visibleCards(),['KCR']);
+ assert.equal(await page.locator('#kcr-team-class-link').isVisible(),true);
+ assert.equal(await page.locator('#pTeam [data-act=save-cfg]:visible').count(),0);
+ await page.locator('#team-workspace-competition [data-kcl-code=KBC]').click();
+ assert.deepEqual(await visibleCards(),['KBC']);
+ assert.equal(await page.locator('#kcr-team-class-link').isVisible(),false);
+ await page.locator('[data-team-competition=KBC] summary').first().click();
+ assert.equal(await page.locator('#pTeam [data-act=save-cfg]:visible').count(),1);
+ for(const width of [360,768,1440]){
+  await page.setViewportSize({width,height:850});
+  assert.equal((await inspectPage(page)).pageOverflow,false);
+  assert.deepEqual(await auditTextContrast(page,'#pTeam'),[]);
+ }
+ // The same account can judge only its assigned MOB role, even on reload.
+ await open(page,'/competition/?comp=MOB');await page.locator('#portal-judge').click();
+ await page.locator('#pSelect.active').waitFor();
+ assert.equal(await page.locator('#comp-list .comp-card').count(),1);
+ assert.equal(await page.locator('#btn-eval').innerText(),'MOB 헤드 켈리브레이션 입력');
+ assert.equal(await page.locator('#btn-calibration').isVisible(),true);
+ assert.equal(await page.locator('#judge-class-exam-link').isVisible(),false);
+ await page.reload();await page.locator('#pSelect.active').waitFor();
+ assert.equal(await page.evaluate(()=>_selComp?.code),'MOB');
+ // An open, unassigned competition never becomes an evaluation entry point.
+ await open(page,'/assessment/?competition=KCAC&workspace=judge');
+ await page.locator('#pSelect.active').waitFor();
+ assert.equal(await page.locator('#comp-list .comp-card').count(),0);
+ assert.equal(await page.locator('#btn-eval').isDisabled(),true);
+ // A different person must not inherit the prior team's available controls.
+ const solo=await qa.page(390,850);
+ await open(solo,'/assessment/?competition=MOB&workspace=team');await login(solo,single);
+ await solo.locator('#pTeam.active').waitFor();
+ assert.equal(await solo.locator('#team-workspace-competition').isVisible(),false);
+ assert.equal(await solo.locator('#team-comp-list [data-team-competition]').count(),0);
+ assert.match(await solo.locator('#team-comp-list').innerText(),/해당 대회의 운영팀장 계정/);
+ const player=await qa.page(360,850);
+ await open(player,'/debriefing/?comp=KCR');await player.getByText('이 대회의 디브리핑은 아직 공개되지 않았습니다.',{exact:true}).waitFor();
+ assert.equal(await player.locator('#public-identity-fields').isVisible(),false);
+ assert.equal(await player.locator('#sel-comp option[value=MOB]').count(),0);
+ await open(player,'/competition/?comp=MOB');await player.locator('#portal-player').click();
+ await player.waitForFunction(()=>document.getElementById('sel-comp')?.value==='MOB');
+ await player.locator('#public-identity-fields').waitFor();
+ assert.equal(await player.locator('#sel-comp').inputValue(),'MOB');
+ assert.equal(await player.locator('#debrief-comp-field').isVisible(),false);
+ for(const p of [page,solo,player]){
+  assert.deepEqual(p.qaErrors,[]);
+  assert.deepEqual(p.qaMissing,[]);
+ }
+ assert.deepEqual(snapshot(),records,'viewing a workspace must not change any official record or setting');
+ console.log('Stage327: scoped team login, mixed judging/management, persisted session, restricted roster, publication and three viewport sizes passed.');
+}finally{await qa.close();api.close();}

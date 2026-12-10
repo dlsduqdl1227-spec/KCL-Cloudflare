@@ -136,9 +136,10 @@ for (let i = 1; i < adminWorkflowAssembly.length; i += 1) {
 const teamPanelSource = functionSource(assessment, "loadTeamPanel");
 assert.match(teamPanelSource, /전체 켈리브레이션/);
 assert.match(teamPanelSource, /대회 평가 시작/);
-assert.match(teamPanelSource, /내 평가 검수/);
+const judgingMenuSource = functionSource(assessment, "updateSelectReviewButton_");
+assert.match(judgingMenuSource, /내 평가 검수/);
 assert.match(teamPanelSource, /심사 켈리브레이션/);
 assert.match(teamPanelSource, /data-act="kcr-cal-station">켈리브레이션/);
-assert.match(teamPanelSource, /MOB 심사 켈리브레이션/);
+assert.match(judgingMenuSource, /MOB 심사 켈리브레이션/);
 
 process.stdout.write("Stage160 IKRC workflow naming, station identity, and blind assignment tests passed.\n");
