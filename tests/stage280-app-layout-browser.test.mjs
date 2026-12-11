@@ -30,6 +30,44 @@ try{
  assert.equal(await home.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).count(),0);
  assert.equal(await home.locator('.home-competitions').isVisible(),true);
  await check(home,'home');
+ for(const width of [768,1440]){
+  await home.setViewportSize({width,height:900});
+  const tops=await home.locator('.home-competitions a:visible').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top));
+  assert.deepEqual(tops,[tops[0],tops[0],tops[0],tops[3],tops[3],tops[3]]);
+  assert.ok(tops[3]>tops[0],'desktop and tablet keep the three-column grid');
+ }
+ const phone=await qa.page(320,568,{isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ await phone.goto(qa.origin+'/');
+ for(const [width,height] of [[320,568],[360,720],[390,844],[620,740]]){
+  await phone.setViewportSize({width,height});
+  const list=await phone.locator('.home-competitions').evaluate(el=>{
+   const {left,width,bottom}=el.getBoundingClientRect();
+   const rows=Array.from(el.querySelectorAll('a')).filter(a=>a.getClientRects().length).map(a=>{
+    const r=a.getBoundingClientRect(),name=a.querySelector('.kcl-competition-copy small');
+    return {code:a.dataset.kclCode,left:r.left,width:r.width,top:r.top,bottom:r.bottom,height:r.height,
+     nameFits:name.scrollWidth<=name.clientWidth+1,nameSize:parseFloat(getComputedStyle(name).fontSize),
+     hasArrow:a.querySelector('.kcl-competition-chevron').getClientRects().length>0};
+   });
+   return {left,width,bottom,rows};
+  });
+  assert.deepEqual(list.rows.map(row=>row.code),['KBC','KTCC','MOC','MOB','KCR','IKRC']);
+  list.rows.forEach((row,i)=>{
+   assert.equal(row.left,list.left);
+   assert.equal(row.width,list.width,'each mobile competition fills its row');
+   assert.ok(i===0||row.top>=list.rows[i-1].bottom,'one competition per row');
+   assert.ok(row.height>=60&&row.nameSize>=15&&row.nameFits&&row.hasArrow,'readable full-row tap target at '+width);
+  });
+  assert.ok(list.bottom<=height,'all six competitions are visible at '+width+'×'+height);
+  assert.equal((await inspectPage(phone)).pageOverflow,false);
+  if(width===320||width===390)await phone.screenshot({path:out+'/home-touch-'+width+'.png'});
+ }
+ await phone.setViewportSize({width:320,height:568});
+ const lastRow=phone.locator('.home-competitions a[data-kcl-code=IKRC]');
+ const lastBox=await lastRow.boundingBox();
+ await lastRow.tap({position:{x:lastBox.width-12,y:lastBox.height/2}});
+ await phone.locator('#portal-heading[data-kcl-code=IKRC]').waitFor();
+ assert.deepEqual(phone.qaErrors,[]);assert.deepEqual(phone.qaMissing,[]);
+ await phone.close();
  await home.setViewportSize({width:360,height:800});
  assert.ok(await home.locator('.home-competitions').evaluate(el=>el.getBoundingClientRect().bottom<800),'all six listed competitions are visible without scrolling on a typical phone');
  await home.keyboard.press('Tab');assert.equal(await home.locator('.kcl-skip-link').evaluate(el=>el===document.activeElement),true);

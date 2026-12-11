@@ -71,12 +71,15 @@
     .kcl-competition-switch{grid-template-columns:repeat(4,minmax(0,1fr))}
   }
   @media(max-width:620px){
-    .home-competitions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-    .kcl-competition-card{min-height:67px;grid-template-columns:34px minmax(0,1fr);gap:8px;padding:8px;border-radius:13px}
-    .kcl-competition-logo{width:34px;height:34px;border-radius:8px}
-    .kcl-competition-logo img{width:28px;height:28px}
-    .kcl-competition-chevron{display:none}
-    .kcl-competition-copy small{font-size:12px}
+    .kcl-home .kcl-site-header{padding-top:env(safe-area-inset-top,0px)}
+    .home-shell{padding-block:16px calc(20px + env(safe-area-inset-bottom,0px))}
+    .home-intro{margin-bottom:14px}
+    .home-competitions{grid-template-columns:minmax(0,1fr);gap:7px}
+    .kcl-competition-card{min-height:62px;height:auto;gap:10px;padding:9px 13px;border-radius:13px}
+    .kcl-competition-card:active{background:var(--kcl-shell-tint);border-color:var(--kcl-shell-edge)}
+    .kcl-competition-copy{grid-template-columns:minmax(3rem,max-content) minmax(0,1fr);align-items:baseline;column-gap:8px}
+    .kcl-competition-copy strong{font-size:1rem}
+    .kcl-competition-copy small{color:var(--kcl-shell-ink);font-size:.9375rem;font-weight:600}
     .home-intro h1{margin-bottom:5px}
     .home-intro .kcl-lede{font-size:14px}
     .home-portal-footer{margin-top:12px}
