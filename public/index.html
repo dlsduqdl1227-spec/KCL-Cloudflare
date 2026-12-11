@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#f5f5f7">
   <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
   <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
-  <link rel="stylesheet" href="/assets/competition-portal.css?v=333">
+  <link rel="stylesheet" href="/assets/competition-portal.css?v=335">
   <link rel="stylesheet" href="/assets/home-intro.css?v=331">
   <script src="/assets/home-intro.js?v=331"></script>
   <script defer src="/assets/kcl-page-motion.js?v=331"></script>
@@ -29,8 +29,13 @@
   <main class="home-shell">
     <header class="home-intro">
       <h1 id="home-title">대회를 선택하세요</h1>
-      <p class="kcl-lede" id="home-description">심사 · 선수 디브리핑 · 팀장 운영</p>
+      <p class="kcl-lede" id="home-description"></p>
     </header>
+    <nav class="home-role-nav" aria-label="역할별 이용 메뉴">
+      <a href="/assessment/?workspace=judge"><strong>대회 평가</strong><small>심사위원·팀장</small></a>
+      <a href="/debriefing/"><strong>선수 디브리핑</strong><small>문자 본인 확인</small></a>
+      <a href="/admin/"><strong>운영센터</strong><small>관리자 전용</small></a>
+    </nav>
     <nav id="home-actions" class="home-competition-nav" aria-label="대회 목록" tabindex="-1">
       <ul class="home-competitions">
         <li><a class="kcl-competition-card" data-kcl-code="KBC" href="/competition/?comp=KBC"><span class="kcl-competition-logo"><img src="/assets/logos/kbc.635a88067c9e.png" alt="" width="34" height="34"></span><span class="kcl-competition-copy"><strong>KBC</strong><small>바리스타 챔피언십</small></span><span class="kcl-competition-chevron" aria-hidden="true">›</span></a></li>
@@ -43,10 +48,6 @@
         <li hidden><a class="kcl-competition-card" data-kcl-code="KCAC" href="/competition/?comp=KCAC"><span class="kcl-competition-logo"><img src="/assets/logos/kcac.8fc71deb554e.png" alt="" width="34" height="34"></span><span class="kcl-competition-copy"><strong>KCAC</strong><small>커피 아트 챔피언십</small></span><span class="kcl-competition-chevron" aria-hidden="true">›</span></a></li>
       </ul>
     </nav>
-    <footer class="home-portal-footer">
-      <nav aria-label="공통 이용 메뉴"><a href="/assessment/">심사 로그인</a><a href="/debriefing/">선수 디브리핑</a></nav>
-      <a class="kcl-inline-link" href="/admin/">운영센터 <span aria-hidden="true">→</span></a>
-    </footer>
   </main>
 </body>
 </html>

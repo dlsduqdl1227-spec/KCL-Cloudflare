@@ -36,7 +36,9 @@
  panel.querySelectorAll('.admin-footer-actions button').forEach(function(button){if(button.textContent==='등록·데이터 관리')button.remove();else if(button.textContent==='관리 정보 새로고침')button.textContent='새로고침';});
  var health=document.getElementById('server-health-card');document.getElementById('admin-comp-list').after(health);
  var utilities=document.createElement('div');utilities.className='workspace-global-tools';
- utilities.append(panel.querySelector('a[href^="/kcr-class/"]'),document.getElementById('all-backup-tools'));
+ var kcrClassLink=document.getElementById('admin-kcr-class-link');
+ if(kcrClassLink)utilities.appendChild(kcrClassLink);
+ utilities.appendChild(document.getElementById('all-backup-tools'));
  common.before(utilities);
  panel.querySelectorAll('#admin-section-run>.admin-section').forEach(function(heading){heading.remove();});
  function selectAdminCompetition(code){selected=code;refresh();}
@@ -45,6 +47,7 @@
   var code=encodeURIComponent(selected);
   nav.children[1].href='/registry/'+(code?'?comp='+code:'');
   nav.children[3].href='/debriefing/?from=admin&preview=1'+(code?'&comp='+code:'');
+  if(kcrClassLink)kcrClassLink.hidden=selected!=='KCR';
  }
  function refresh(){
   var cfgs=(_adminConsole&&_adminConsole.configs)||_configs||[];

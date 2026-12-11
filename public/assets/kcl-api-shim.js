@@ -95,6 +95,7 @@
   }
 
   function callRpc(action, args) {
+    if(window.KCLRolePreviewFrame)return Promise.resolve({success:false,code:'PREVIEW_ONLY',message:'미리보기에서는 서버에 연결하지 않습니다.'});
     // A retry must send the first request exactly, even if the active form or
     // nested tag arrays change while the network is recovering.
     var serializedArgs;

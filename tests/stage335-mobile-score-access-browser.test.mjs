@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import {createAllDebriefFixture} from './helpers/all-debrief-fixture.mjs';
+import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
+
+test('mobile assessment steps find unopened sections without clearing fields or changing cup screens',async()=>{
+  const api=await createAllDebriefFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+  const out='tmp/stage335-qa';fs.mkdirSync(out,{recursive:true});
+  try{
+    const page=await qa.page(390,780,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    await page.goto(qa.origin+'/assessment/');
+    await page.evaluate(actor=>{
+      _judge=actor;refreshParticipantAssignmentsForActiveComp_=()=>{};
+      _selComp={code:'KBC',currentRound:'결선',optionSettings:{},isActive:true};startKbc();
+    },api.actor);
+    const kbc=page.locator('#evalKbc'),title=kbc.locator('.evaluation-flow-location strong');
+    assert.equal(await title.textContent(),'참가자');
+    assert.equal(await kbc.locator('#kbc-service-block').isVisible(),false);
+    assert.equal(await kbc.locator('.evaluation-flow-footer').isVisible(),true);
+    await kbc.locator('.evaluation-flow-toggle').tap();
+    assert.deepEqual(await kbc.locator('.evaluation-flow-choice:visible strong').allTextContents(),
+      ['참가자','서비스','에스프레소','시그니처','기물 운용','코멘트','시간·제출']);
+    await kbc.getByRole('button',{name:/시간·제출 미확인/}).tap();
+    await kbc.locator('button[onclick="kbcSubmit()"]').tap();
+    assert.equal(await title.textContent(),'서비스');
+    assert.match(await kbc.locator('.evaluation-flow-message').textContent(),/아직 열지 않은/);
+    await kbc.locator('#kbc-service-rows input[type=range]').first().evaluate(slider=>{
+      slider.value='4.2';slider.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    const score=await kbc.locator('#kbc-service-rows input[type=range]').first().inputValue();
+    assert.equal(score,'4.2');
+    await kbc.locator('.evaluation-flow-next').tap();
+    assert.equal(await title.textContent(),'에스프레소');
+    await kbc.locator('.evaluation-flow-next').tap();
+    assert.equal(await title.textContent(),'시그니처');
+    await kbc.locator('.evaluation-flow-toggle').tap();
+    await kbc.getByRole('button',{name:/코멘트 미확인/}).tap();
+    await kbc.locator('#kbc-comment').fill('이동해도 유지하는 심사 메모');
+    await kbc.locator('.evaluation-flow-next').tap();
+    await kbc.locator('#kbc-end-time').fill('0705');
+    const originalTime=await kbc.locator('#kbc-end-time').inputValue();
+    await kbc.locator('.evaluation-flow-toggle').tap();
+    await kbc.getByRole('button',{name:'전체 평가표 보기',exact:true}).tap();
+    assert.equal(await kbc.locator('#kbc-service-block').isVisible(),true);
+    assert.equal(await kbc.locator('#kbc-service-rows input[type=range]').first().inputValue(),score);
+    assert.equal(await kbc.locator('#kbc-comment').inputValue(),'이동해도 유지하는 심사 메모');
+    assert.equal(await kbc.locator('#kbc-end-time').inputValue(),originalTime);
+    await kbc.getByRole('button',{name:'단계별 보기',exact:true}).tap();
+    assert.equal((await inspectPage(page)).pageOverflow,false);
+    await page.screenshot({path:out+'/kbc-mobile-steps.png'});
+
+    await page.evaluate(()=>{
+      _judge={name:'합성 센서리',type:'JUDGE',role:'센서리 심사위원',access:'MOB',roleMap:{MOB:'센서리 심사위원'}};
+      _selComp={code:'MOB',currentRound:'예선',isActive:true};startMob();
+    });
+    const mob=page.locator('#evalMob');
+    await mob.locator('.evaluation-flow-toggle').tap();
+    const available=await mob.locator('.evaluation-flow-choice:visible strong').allTextContents();
+    assert.ok(available.includes('브루잉 센서리'));
+    for(const step of ['테크니컬','시연시간','시그니처'])assert.ok(!available.includes(step),step);
+    await page.evaluate(()=>{
+      _selComp={code:'KCR',currentRound:'예선',isActive:true};
+      initCuppingEval([1,2,3],'예선평가','Blending',false,false,{id:'qa',label:'스테이션 1',start:1,end:3});
+    });
+    await page.locator('#evalCupping.active').waitFor();
+    assert.equal(await page.locator('#evalCupping .evaluation-flow').count(),0);
+    assert.equal(await page.locator('#cupping-attr-tabs').isVisible(),true);
+    assert.deepEqual(page.qaErrors,[]);
+  }finally{await qa.close();api.close();}
+});
+
+test('home separates judge login, player OTP and the admin center; mixed assignments stay separate',async()=>{
+  const api=await createAllDebriefFixture(),qa=await createBrowserFixture({apiHandler:api.handle});
+  const originalFetch=globalThis.fetch,mailbox=new Map();
+  Object.assign(api.env,{SMS_PROVIDER:'solapi',SOLAPI_API_KEY:'synthetic-key',SOLAPI_API_SECRET:'synthetic-preview-provider-key',SOLAPI_FROM:'01033500999'});
+  globalThis.fetch=async(url,options)=>{
+    if(new URL(typeof url==='string'?url:url.url).origin!=='https://api.solapi.com')return originalFetch(url,options);
+    const message=JSON.parse(options.body).messages[0];
+    mailbox.set(message.to,/\[(\d{6})\]/.exec(message.text)?.[1]);
+    return Response.json({groupInfo:{count:{registeredSuccess:1,registeredFailed:0,total:1}}});
+  };
+  try{
+    api.db.prepare('UPDATE competitions SET is_active=1,debriefing=1').run();
+    const name='합성 복수 배정 심사위원',phone='01090003355';
+    for(const [type,role,access] of [['JUDGE','센서리 심사위원','KBC,MOB'],['TEAMLEAD','대회팀장','KCR']]){
+      api.db.prepare('INSERT INTO operators(account_type,name,phone,role,access) VALUES(?,?,?,?,?)').run(type,name,phone,role,access);
+    }
+    const email='mixed-roles@example.test',password='QA'+crypto.randomUUID().slice(0,12);
+    const enrollment=await api.rpc('requestOperatorAccountSms',{mode:'team',email,name,phone});
+    await api.rpc('completeOperatorAccountSms',{challengeToken:enrollment.challengeToken,code:mailbox.get(phone),password});
+    const judge=await qa.page(390,844,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    await judge.goto(qa.origin+'/');
+    await judge.locator('.home-role-nav a[href^="/assessment/"]').tap();
+    await judge.locator('#pLogin.active').waitFor();
+    assert.equal(await judge.locator('#pSelect').isVisible(),false);
+    await judge.locator('#kcl-login-email').fill(email);
+    await judge.locator('#kcl-login-password').fill(password);
+    await judge.locator('.kcl-credential-entry form').getByRole('button',{name:'로그인',exact:true}).tap();
+    await judge.locator('#pSelect.active').waitFor();
+    assert.equal(await judge.locator('#judge-workspace-title').textContent(),'내 배정 대회');
+    assert.deepEqual((await judge.locator('#comp-list .comp-card').evaluateAll(cards=>cards.map(card=>card.dataset.kclCode))).sort(),['KBC','KCR','MOB']);
+    assert.deepEqual(await judge.locator('.assigned-team-link').evaluateAll(links=>links.map(link=>link.closest('.comp-card').dataset.kclCode)),['KCR']);
+    await judge.locator('.assigned-team-link').tap();
+    await judge.locator('#pTeam.active [data-team-competition=KCR]').waitFor();
+    assert.equal(await judge.locator('#pTeam.active [data-team-competition]').count(),1);
+    await judge.goto(qa.origin+'/admin/');
+    assert.equal(await judge.locator('#adminMain').isVisible(),false);
+
+    const player=await qa.page(390,844,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    await player.goto(qa.origin+'/');
+    await player.locator('.home-role-nav a[href="/debriefing/"]').tap();
+    await player.locator('#sel-comp').selectOption('MOB');
+    const participant=api.cases.find(item=>item.code==='MOB');
+    await player.getByRole('textbox',{name:'참가자 이름 또는 팀명',exact:true}).fill(participant.name);
+    await player.getByRole('textbox',{name:'등록된 휴대폰 번호',exact:true}).fill(participant.phone);
+    await player.locator('#btn-send-otp').tap();
+    await player.locator('#pStep2.active').waitFor();
+    const otp=api.db.prepare('SELECT otp FROM otps WHERE competition_code=? AND phone=? ORDER BY id DESC LIMIT 1').get('MOB',participant.phone);
+    assert.match(otp.otp,/^\d{6}$/);
+    await player.locator('#inp-otp').fill(otp.otp);
+    await player.locator('#btn-verify').tap();
+    await player.locator('#pResult.active').waitFor();
+    assert.equal(await player.locator('#res-name').textContent(),participant.name);
+    assert.deepEqual(judge.qaErrors,[]);assert.deepEqual(player.qaErrors,[]);
+  }finally{globalThis.fetch=originalFetch;await qa.close();api.close();}
+});

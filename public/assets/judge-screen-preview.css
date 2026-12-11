@@ -1,0 +1,9 @@
+.judge-preview-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end;margin:12px 0}
+.judge-preview-controls label{display:grid;gap:3px;min-width:0;color:var(--kcl-shell-ink);font-size:14px;font-weight:650}
+#judge-preview-host iframe{display:block;width:min(100%,430px);height:min(720px,78dvh);margin:10px auto 0;border:1px solid var(--kcl-shell-edge);border-radius:12px;background:var(--kcl-shell-bg)}
+.judge-role-preview-frame button:is([onclick*="Submit"],[onclick*="RequestSign"],[onclick*="generate"],[onclick*="Camera"],[onclick*="Snapshot"],[onclick*="Photo"],[onclick*="MediaInput"],[onclick*="backTo"],[onclick*="Logout"]),
+.judge-role-preview-frame .participant-list-refresh,.judge-role-preview-frame .global-nav-buttons,.judge-role-preview-frame [id^=eval-disq-panel],
+.judge-role-preview-frame :is(#ikrc-submit-all,#kcac-submit-dock){display:none!important}
+.judge-role-preview-notice{flex:none;margin:0;padding:6px 12px;color:var(--kcl-shell-ink);background:var(--kcl-shell-tint);border-bottom:1px solid var(--kcl-shell-line);text-align:center;font-size:13px;font-weight:650}
+@media(max-width:690px){.judge-preview-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:380px){.judge-preview-controls{grid-template-columns:minmax(0,1fr)}}

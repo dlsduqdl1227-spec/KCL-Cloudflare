@@ -775,6 +775,7 @@ async function dispatch(action, args, env, request) {
     getSystemStatus: () => getSystemStatus(env, args[0]),
     getSmsDiagnostics: () => getSmsDiagnostics_(env, args[0]),
     getSiteAppearance: () => getSiteAppearance_(env,args[0],args[1]),
+    getJudgeScreenPreview: () => getJudgeScreenPreview_(env,args[0]),
     saveSiteIcon: () => saveSiteAppearance_(env,'icon',args[0],args[1]),
     saveSiteCopy: () => saveSiteAppearance_(env,'copy',args[0],args[1]),
     generateCuppingComment: () => generateCuppingComment(args[0]),
@@ -9500,6 +9501,25 @@ async function getRegistryLiveState(env, competitionCode, actorArg, knownRevisio
 function isSiteSystemAdmin_(env,actor){
   return !!actor&&!!env.KCL_ADMIN_NAME&&!!env.KCL_ADMIN_PHONE&&
     operatorIdentityKey_(actor.name,actor.phone)===operatorIdentityKey_(env.KCL_ADMIN_NAME,env.KCL_ADMIN_PHONE);
+}
+async function getJudgeScreenPreview_(env,actorArg){
+  const actor=await getActor(env,actorArg);
+  if(!hasAdmin(actor)||actor._paperEntry||!isSiteSystemAdmin_(env,actor))
+    return {success:false,message:'시스템 관리자만 심사 화면을 미리볼 수 있습니다.'};
+  const sensory=['sensory','센서리 심사위원'],technical=['technical','테크니컬 심사위원'];
+  const head=['head','헤드 심사위원'],staff=['staff','운영진'];
+  const roles=(code,round)=>{
+    if(code==='MOB')return [sensory,technical,['sensory-head','센서리 헤드 심사위원'],['technical-head','테크니컬 헤드 심사위원']];
+    if(code==='KBC')return [sensory,technical,head];
+    if(code==='KCR'||code==='IKRC')return [sensory,head];
+    if(code==='KCAC')return round==='결선'
+      ? [['pattern','패턴디자인 헤드 심사위원'],['sensory-regular','일반우유 센서리 헤드'],['sensory-oat','오트 센서리 헤드']]
+      : [head];
+    return [staff];
+  };
+  return {success:true,competitions:COMPETITION_CODES.map(code=>({code,
+    rounds:COMPETITION_ROUNDS[code].map(round=>({round,roles:roles(code,round).map(([key,label])=>({key,label}))}))
+  }))};
 }
 async function getSiteAppearance_(env,input,actorArg){
   const actor=await getActor(env,actorArg);

@@ -1,14 +1,18 @@
 @media screen {
-  [data-kcl-code=KBC]{--kcl-comp-accent:#876244}
-  [data-kcl-code=KTCC]{--kcl-comp-accent:#9a4940}
-  [data-kcl-code=MOC]{--kcl-comp-accent:#555e87}
-  [data-kcl-code=MOB]{--kcl-comp-accent:#75558c}
-  [data-kcl-code=KCR]{--kcl-comp-accent:#525464}
-  [data-kcl-code=IKRC]{--kcl-comp-accent:#5f663e}
-  [data-kcl-code=KCAC]{--kcl-comp-accent:#8e486a}
+  :root{--kcl-comp-accent:#514d50}
   .kcl-site-back{display:inline-flex;align-items:center;min-height:44px;color:var(--kcl-shell-muted);font-size:14px;font-weight:650;text-decoration:none}
   .home-shell{padding:clamp(22px,4.6vw,60px) 0 26px}
   .home-intro{margin-bottom:18px}
+  #home-description:empty{display:none}
+  .home-role-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 14px}
+  .home-role-nav a{
+    display:grid;align-content:center;justify-items:center;gap:1px;min-height:50px;
+    padding:5px 4px;border:1px solid var(--kcl-shell-line);border-radius:11px;
+    color:var(--kcl-shell-ink);background:var(--kcl-shell-paper);text-decoration:none;text-align:center;line-height:1.25;
+  }
+  .home-role-nav a:hover,.home-role-nav a:active{background:var(--kcl-shell-tint);border-color:var(--kcl-shell-edge)}
+  .home-role-nav strong{font-size:15px;font-weight:700;word-break:keep-all}
+  .home-role-nav small{font-size:12px;color:var(--kcl-shell-muted)}
   .home-competition-nav{scroll-margin-top:12px}
   .home-competitions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:0}
   .home-competitions li{min-width:0}
@@ -52,6 +56,9 @@
   .kcl-entry-context:hover{text-decoration:underline}
   .kcl-context-label{font-size:16px;font-weight:700;line-height:1.4;margin:0}
   .kcl-context-note{font-size:14px;color:var(--kcl-shell-muted);line-height:1.55;margin:0;overflow-wrap:anywhere}
+  .assignment-links{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .assigned-comp-pick{cursor:pointer;touch-action:manipulation}
+  .assigned-team-link{margin-top:8px}
   #comp-list .kcl-context-note{margin:12px 0}
   #debrief-public-status{margin:10px 0 16px}
   .workspace-operation-context .kcl-competition-switch{flex-basis:100%}
@@ -73,10 +80,14 @@
   }
   @media(max-width:620px){
     .kcl-home .kcl-site-header{padding-top:env(safe-area-inset-top,0px)}
-    .home-shell{padding-block:16px calc(20px + env(safe-area-inset-bottom,0px))}
-    .home-intro{margin-bottom:14px}
-    .home-competitions{grid-template-columns:minmax(0,1fr);gap:7px}
-    .kcl-competition-card{min-height:62px;height:auto;gap:10px;padding:9px 13px;border-radius:13px}
+    .home-shell{padding-block:14px calc(20px + env(safe-area-inset-bottom,0px))}
+    .home-intro{margin-bottom:8px}
+    .home-role-nav{gap:5px;margin-bottom:8px}
+    .home-role-nav a{min-height:44px;padding:4px 3px}
+    .home-role-nav strong{font-size:13px}
+    .home-role-nav small{font-size:11px}
+    .home-competitions{grid-template-columns:minmax(0,1fr);gap:6px}
+    .kcl-competition-card{min-height:60px;height:auto;gap:10px;padding:8px 13px;border-radius:13px}
     .kcl-competition-card:active{background:var(--kcl-shell-tint);border-color:var(--kcl-shell-edge)}
     .kcl-competition-copy{grid-template-columns:minmax(3rem,max-content) minmax(0,1fr);align-items:baseline;column-gap:8px}
     .kcl-competition-copy strong{font-size:1rem}

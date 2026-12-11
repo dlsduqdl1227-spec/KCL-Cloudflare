@@ -2026,7 +2026,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/kcr-sensory-comments.js?v=307"></script>
 <script src="/assets/shared-sensory-tags.js?v=228"></script>
 <script src="/assets/vendor/qrcode.min.js?v=stage112"></script>
-<script src="/assets/kcl-api-shim.js?v=stage303"></script>
+<script src="/assets/judge-role-preview-frame.js?v=335"></script>
+<script src="/assets/kcl-api-shim.js?v=stage335"></script>
+<link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
 <script src="/assets/kcl-phone.js?v=328"></script>
 <script src="/assets/competition-catalog.js?v=327"></script>
 <script src="/assets/account-security.js?v=321"></script>
@@ -2039,7 +2041,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=327">
-<script defer src="/assets/operations-workspace.js?v=329"></script>
+<script defer src="/assets/operations-workspace.js?v=335"></script>
 <link rel="stylesheet" href="/assets/kcr-viewport.css?v=228">
 <script defer src="/assets/kcr-viewport.js?v=228"></script>
 <link rel="stylesheet" href="/assets/station-manager.css?v=246">
@@ -2051,6 +2053,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/operational-health.css?v=278">
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=328">
 <script src="/assets/evaluation-navigation.js?v=328"></script>
+<link rel="stylesheet" href="/assets/mobile-score-flow.css?v=335">
+<script src="/assets/mobile-score-flow.js?v=335"></script>
 <script src="/assets/operational-health.js?v=259"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
@@ -2060,7 +2064,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
-<link rel="stylesheet" href="/assets/competition-portal.css?v=327">
+<link rel="stylesheet" href="/assets/competition-portal.css?v=335">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
@@ -2121,9 +2125,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <!-- 1: 로그인 -->
 <div id="pLogin" class="panel kcl-entry-panel active">
   <a id="judge-entry-context" class="kcl-entry-context" href="/" hidden></a>
-  <h2 id="judge-entry-title">심사·운영 로그인</h2>
+  <h2 id="judge-entry-title">대회 평가 로그인</h2>
   <p id="judge-entry-help" style="text-align:center;color:var(--muted);margin-bottom:24px;font-size:13px;line-height:1.6">
-    등록된 이름과 연락처를 입력하세요. 관리자는 운영센터에서 로그인해주세요.
+    심사위원·팀장 전용입니다. 로그인하면 배정된 대회만 표시됩니다.
   </p>
   <form id="judge-legacy-login" onsubmit="event.preventDefault();doLogin()">
     <div class="kcl-login-field"><label class="kcl-field-label" for="inp-name">이름</label><input type="text" id="inp-name" placeholder="등록된 이름" autocomplete="name"></div>
@@ -2135,8 +2139,11 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 
 <!-- 2: 대회 선택 -->
 <div id="pSelect" class="panel kcl-entry-panel">
-  <h2 id="judge-workspace-title">대회 선택</h2>
+  <h2 id="judge-workspace-title">내 배정 대회</h2>
   <p style="text-align:center;color:var(--text-3);margin-bottom:24px;font-size:14px" id="sel-sub"></p>
+  <div class="assignment-links" id="judge-assignment-links" hidden>
+    <a class="kcl-inline-link" href="/assessment/?workspace=judge">내 배정 대회 전체 보기</a>
+  </div>
   <div id="comp-list"></div>
   <div class="divider"></div>
   <button class="btn-outline" id="btn-calibration-station" style="display:none" onclick="goCalibration('station')">전체 켈리브레이션</button>
@@ -2154,7 +2161,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <div class="admin-console-inner">
     <h2>대회 운영</h2>
     <p style="text-align:center;color:var(--text-3);margin-bottom:18px;font-size:14px" id="admin-sub"></p>
-    <a class="kcl-security-link" href="/kcr-class/?view=questions">KCR 시험 문제</a>
+    <a class="kcl-security-link" id="admin-kcr-class-link" href="/kcr-class/?view=questions" hidden>KCR 시험 문제</a>
     <details id="all-backup-tools"><summary>전체 대회 운영자료 백업</summary>
     <section id="all-backup" class="all-backup-card" aria-labelledby="all-backup-title">
       <h3 id="all-backup-title">전체 대회 운영자료 백업</h3>
@@ -2224,6 +2231,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <div class="admin-console-inner">
     <h2 id="team-workspace-title">담당 대회 운영</h2>
     <p style="text-align:center;color:var(--text-3);margin-bottom:24px;font-size:14px" id="team-sub"></p>
+    <div class="assignment-links"><a class="kcl-inline-link" href="/assessment/?workspace=judge">내 배정 대회 · 심사</a></div>
     <div id="team-workspace-competition" class="kcl-competition-switch" aria-label="팀장 담당 대회 선택" role="group" hidden></div>
     <a class="kcl-security-link" id="kcr-team-class-link" href="/kcr-class/?view=questions" hidden style="display:none">KCR 시험 문제</a>
     <div id="team-comp-list"></div>
@@ -2505,6 +2513,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <button class="submit-btn-nav" type="button" onclick="kcacSubmitAll()">전체 제출완료</button>
   </div>
   <div class="eval-content">
+    <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="KCAC"></div>
     <p class="review-edit-help" id="kcac-final-entry-guide" hidden>참가자를 선택하면 결선 평가 항목과 제출 버튼이 표시됩니다.</p>
     <div class="section-label">참가자 정보</div>
@@ -2513,8 +2522,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div id="kcac-participant-complete" class="participant-complete-badge">✓ 평가완료</div>
     <input type="number" id="kcac-num" placeholder="참가자 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('KCAC','kcac-num','kcac-name')">
     <input type="text" id="kcac-name" placeholder="선수명 (선택)">
+    </section>
     <div id="kcac-evaluation-body" style="display:none">
-    <div id="kcac-milk-pattern-setup" class="kcac-milk-pattern-setup">
+    <div id="kcac-milk-pattern-setup" class="kcac-milk-pattern-setup" data-eval-step="entry">
       <div class="section-label" style="margin-bottom:6px">1번 컵 로제타 선택</div>
       <div class="participant-picker-help" style="display:block;margin-bottom:10px">먼저 제공된 1번 컵이 FAST인지 SLOW인지 선택하세요. 2번 컵은 반대 로제타로 자동 배정되며, 두 평가 데이터는 서로 섞이지 않습니다.</div>
       <div class="kcac-milk-pattern-grid">
@@ -2525,7 +2535,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <div id="kcac-milk-pattern-status" class="participant-picker-help" style="display:block;margin-top:9px"></div>
     </div>
 
-    <div id="kcac-jar-evaluation-panel">
+    <div id="kcac-jar-evaluation-panel" data-eval-step="cup">
     <div class="sub-section"><div class="sub-section-title" id="kcac-cup-title">현재: 일반우유</div></div>
 
     <div class="kcac-cam-wrap" id="kcac-cam-wrap">
@@ -2578,7 +2588,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
     </div>
 
-    <div id="kcac-overall-comment-panel" style="display:none">
+    <div id="kcac-overall-comment-panel" data-eval-step="finish" style="display:none">
     <div class="divider"></div>
     <div class="section-label">시간초과 감점 (제출 단위 1회 적용)</div>
     <div class="pen-grid">
@@ -2604,8 +2614,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <button class="btn" onclick="kcacSubmitAll()">전체 잔 제출완료</button>
     </div>
     </div>
-    <div class="divider"></div>
-    <button class="btn-danger" onclick="backToSelect()">대회 선택으로</button>
+    <div class="divider evaluation-flow-exit"></div>
+    <button class="btn-danger evaluation-flow-exit" onclick="backToSelect()">대회 선택으로</button>
   </div>
 </div>
 
@@ -2622,6 +2632,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
   </div>
   <div class="eval-content">
+    <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="KBC"></div>
     <div class="section-label">참가자 번호</div>
     <div id="kbc-main-day-wrap" class="review-edit-help" hidden>
@@ -2635,27 +2646,31 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <input type="number" id="kbc-num" placeholder="참가자 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('KBC','kbc-num','kbc-name')">
     <input type="text" id="kbc-name" placeholder="참가자명" aria-label="참가자명">
     <p class="score-guide-line">점수 표현: 매우 미흡 → 미흡 → 보완 필요 → 기준점 → 안정적 → 양호 → 우수 → 매우 우수</p>
+    </section>
 
-    <div id="kbc-service-block">
+    <div id="kbc-service-block" data-eval-step="service">
       <div class="sub-section"><div class="sub-section-title">Service Professionalism (서비스의 전문성, 0~5점, 0.2단위)</div></div>
       <div id="kbc-service-rows"></div>
     </div>
 
     <div id="kbc-sensory-block">
+    <section data-eval-step="espresso">
     <div class="sub-section"><div class="sub-section-title">Espresso — Sensory (0~5점, 0.2단위)</div></div>
     <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Taste &amp; Design은 총점에 2배 반영됩니다.</p>
     <div id="kbc-sensory-rows"></div>
+    </section>
 
-    <div id="kbc-sig-block" style="display:none">
+    <div id="kbc-sig-block" data-eval-step="signature" style="display:none">
       <div class="sub-section"><div class="sub-section-title">Signature Beverage — Sensory (0~5점, 0.2단위)</div></div>
       <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Taste &amp; Design은 총점에 2배 반영됩니다.</p>
       <div id="kbc-sig-rows"></div>
     </div>
     </div>
-    <div id="kbc-machine-block">
+    <div id="kbc-machine-block" data-eval-step="equipment">
       <div class="sub-section"><div class="sub-section-title">Machine &amp; Equipment Professionalism (0~5점, 0.2단위)</div></div>
       <div id="kbc-machine-rows"></div>
     </div>
+    <section data-eval-step="comment">
     <div class="section-label">종합 코멘트</div>
     <div id="kbc-comment-reference"></div>
     <div class="section-label" style="margin-top:16px">AI 자동 코멘트 사용 여부</div>
@@ -2667,6 +2682,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div class="gen-comment-area" id="kbc-comment-gen"></div>
     <div id="kbc-comment-warning" class="comment-edit-warning" style="display:none"></div>
     <textarea id="kbc-comment" placeholder="위 평가 내용을 참고해 종합 의견을 입력하세요" oninput="onKbcCommentInput()"></textarea>
+    </section>
+    <div data-eval-step="finish">
     <section id="kbc-finish-check" aria-labelledby="kbc-finish-title">
       <div class="section-label" id="kbc-finish-title">경기시간 · 제출 전 확인</div>
       <div class="timer-box">
@@ -2685,6 +2702,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <button class="btn" onclick="kbcSubmit()">제출</button>
     <div class="divider"></div>
     <button class="btn-danger" onclick="backToSelect()">대회 선택으로</button>
+    </div>
   </div>
 </div>
 
@@ -2711,6 +2729,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
   </div>
   <div class="eval-content">
+    <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="MOB"></div>
     <div id="mobCalibrationNotice" class="review-edit-help" style="display:none;margin-bottom:14px"></div>
     <div id="mobHeadCalActions" style="display:none;margin-bottom:14px">
@@ -2727,35 +2746,38 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </select>
 
     <p class="score-guide-line">점수 표현: 매우 미흡 → 미흡 → 보완 필요 → 기준점 → 안정적 → 양호 → 우수 → 매우 우수</p>
+    </section>
 
     <div id="mob-tech-block">
-<div class="sub-section"><div class="sub-section-title" id="mob-tech-title">기술 심사 (1~5점, 0.2단위)</div></div>
-      <div class="timer-box" id="mob-time-box">
+      <div class="sub-section" data-eval-step="technical"><div class="sub-section-title" id="mob-tech-title">기술 심사 (1~5점, 0.2단위)</div></div>
+      <div class="timer-box" id="mob-time-box" data-eval-step="time">
         <div class="timer-help">MOB 규정 기준 시연시간을 입력하세요. 예선 10분, 결선 15분 기준으로 감점·실격을 표시합니다.</div>
         <input type="text" id="mob-end-time" placeholder="00분 00.00초 또는 10.08" oninput="onMobTimeInput()" style="margin-bottom:0">
         <div id="mob-time-status" class="time-status">시간 미입력</div>
         <div id="mob-time-guide" class="time-rule-guide"></div>
         <div class="mob-time-meta" id="mob-time-meta"></div>
       </div>
-      <div id="mob-tech-rows"></div>
+      <div id="mob-tech-rows" data-eval-step="technical"></div>
     </div>
 
     <div id="mob-sensory-block">
+      <section data-eval-step="brewing">
       <div class="sub-section"><div class="sub-section-title">Sensory — Brewing (1~5점, 0.2단위)</div></div>
       <div id="mob-sens-rows"></div>
+      </section>
 
-      <div id="mob-sig-block" style="display:none">
+      <div id="mob-sig-block" data-eval-step="signature" style="display:none">
         <div class="sub-section"><div class="sub-section-title">Sensory — Signature Drink (1~5점, 0.2단위)</div></div>
         <div id="mob-sig-rows"></div>
       </div>
     </div>
 
-    <div class="big-final-box">
+    <div class="big-final-box" data-eval-step="finish">
       <div class="big-final-label" id="mob-final-label">총점</div>
       <div class="big-final-num" id="mob-final-big">0.0</div>
     </div>
-    <div id="mob-score-breakdown" style="display:none"></div>
-    <div id="mob-comment-section" style="display:none">
+    <div id="mob-score-breakdown" data-eval-step="finish" style="display:none"></div>
+    <div id="mob-comment-section" data-eval-step="comment" style="display:none">
       <div class="section-label">속성별 자동 참고 코멘트</div>
       <div class="review-edit-help" style="margin-bottom:10px">점수와 스마트태그를 바꾸면 참고 문구만 갱신됩니다. 아래 종합 코멘트에는 자동 입력되지 않습니다.</div>
       <div id="mob-comment-reference"></div>
@@ -2763,9 +2785,11 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <div class="section-label" style="margin-top:16px">MOB 전체 종합 코멘트 (심사위원 직접 작성)</div>
       <textarea id="mob-comment" placeholder="속성별 참고 문구를 확인한 뒤 심사위원의 최종 의견을 직접 입력하세요" oninput="onMobCommentInput()"></textarea>
     </div>
+    <div data-eval-step="finish">
     <button class="btn" id="mob-submit-btn" onclick="mobSubmit()">제출</button>
     <div class="divider"></div>
     <button class="btn-danger" onclick="backToSelect()">대회 선택으로</button>
+    </div>
   </div>
 </div>
 
@@ -3038,6 +3062,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div class="cup-nav quick-target-nav" id="moc-target-nav"></div>
   </div>
   <div class="eval-content">
+    <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="MOC"></div>
     <div class="section-label">개인 참가자 정보 / 운영 팀 설정</div>
     <input type="text" id="moc-team-label" placeholder="운영 팀 구분 (예: 1팀, A조)" style="margin-bottom:14px">
@@ -3048,16 +3073,21 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <p style="font-size:12px;color:var(--text-3);margin-bottom:12px;line-height:1.6" id="moc-rule-desc">
       Section1과 Section2 각각 5잔 중 지정 국가 2잔씩 총 4잔.<br>각 정답 +1점, 4개 모두 정답 시 가산점 +1점
     </p>
+    </section>
 
+    <section data-eval-step="session1">
     <div class="section-label">Section 1</div>
     <div id="moc-section1-cups"></div>
     <input type="text" id="moc-s1-country" list="moc-country-options" placeholder="Section 1 지정 국가 (예: 에티오피아)" style="margin-bottom:14px">
     <div class="quick-choice-row" id="moc-s1-country-quick"></div>
+    </section>
 
+    <section data-eval-step="session2">
     <div class="section-label">Section 2</div>
     <div id="moc-section2-cups"></div>
     <input type="text" id="moc-s2-country" list="moc-country-options" placeholder="Section 2 지정 국가 (예: 콜롬비아)" style="margin-bottom:14px">
     <div class="quick-choice-row" id="moc-s2-country-quick"></div>
+    </section>
     <datalist id="moc-country-options">
       <option value="에티오피아">
       <option value="콜롬비아">
@@ -3067,7 +3097,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <option value="코스타리카">
     </datalist>
 
-    <div id="moc-final-extras" style="display:none">
+    <div id="moc-final-extras" data-eval-step="answers" style="display:none">
       <div class="section-label">본/결선 답안지 검수</div>
       <p style="font-size:12px;color:var(--text-3);line-height:1.6;margin-bottom:10px">운영진은 선수 답안지를 확인하고, 팀장은 정답/가산점 반영 결과를 확인한 뒤 서명을 받습니다.</p>
       <div class="yn-row"><div class="yn-label">Section 1 국가 답안 정답</div><div class="yn-btns"><button class="yn-btn" id="mocS1CountryY" onclick="setMocCountryBonus(1,true)">O</button><button class="yn-btn on-n" id="mocS1CountryN" onclick="setMocCountryBonus(1,false)">X</button></div></div>
@@ -3078,6 +3108,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <input type="text" id="moc-s2-process" placeholder="Section 2 발효방식 메모 (선택)">
     </div>
 
+    <section data-eval-step="finish">
     <div class="section-label">종료 시간</div>
     <div class="timer-box">
       <div class="timer-help">종료 시간을 직접 입력해주세요. 예: 04분 32.50초, 04:32.50</div>
@@ -3098,6 +3129,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <button class="btn" id="moc-submit-btn" onclick="mocRequestSign()">확인 서명 후 제출</button>
     <div class="divider"></div>
     <button class="btn-danger" onclick="backToSelect()">대회 선택으로</button>
+    </section>
   </div>
 </div>
 
@@ -3114,6 +3146,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
   </div>
   <div class="eval-content">
+    <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="KTCC"></div>
 
     <div class="section-label">평가 대상 팀</div>
@@ -3149,7 +3182,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       </select>
       </div>
     </div>
+    </section>
 
+    <section data-eval-step="sessions">
     <div class="sub-section"><div class="sub-section-title" id="ktcc-rule-title">KTCC: Section 1·2·3 정답 개수 입력</div></div>
     <p style="font-size:12px;color:var(--text-3);margin-bottom:12px;line-height:1.6" id="ktcc-rule-desc">
       각 Section은 정답 컵 번호를 고르지 않고 맞힌 개수만 선택합니다. 선택값은 0개, 1개, 2개 중 하나입니다.<br>
@@ -3170,7 +3205,9 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div class="timer-help" id="ktcc-bonus-help" style="margin-top:-4px;margin-bottom:14px">
       Section 3에서 정답 2개를 선택했을 때만 가산점 +2점이 자동 반영됩니다.
     </div>
+    </section>
 
+    <section data-eval-step="finish">
     <div class="section-label">종료 시간 입력</div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
       <input type="number" id="ktcc-end-min" placeholder="00분" min="0" max="99" inputmode="numeric" oninput="onKtccSplitTimeInput_()">
@@ -3201,6 +3238,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <button class="btn" id="ktcc-submit-btn" onclick="ktccRequestSign()">운영진 확인 서명 후 제출</button>
     <div class="divider"></div>
     <button class="btn-danger" onclick="backToSelect()">대회 선택으로</button>
+    </section>
   </div>
 </div>
 <script>
@@ -5270,6 +5308,7 @@ function showEval(id) {
   evaluation.classList.add('active');
   evaluation.dataset.evaluationRound = String((_selComp && _selComp.currentRound) || '');
   if(window.KCLEvaluationNavigation)KCLEvaluationNavigation.install(evaluation);
+  if(window.KCLMobileScoreFlow)KCLMobileScoreFlow.install(evaluation);
   window.scrollTo(0, 0);
   if(motion)motion.reveal(evaluation,previousView);
   try {
@@ -6065,7 +6104,8 @@ function clearAdminRoleOverride_(code) {
 }
 function adminHomePanel_() {
   var workspace=requestedAssessmentWorkspace_();
-  if(workspace==='team')return 'pTeam';
+  if(workspace==='judge'&&!isAdminCenterEntry_())return 'pSelect';
+  if(workspace==='team'&&(isAdminRole()||isTeamLeaderRole()))return 'pTeam';
   if(isAdminRole())return 'pAdmin';
   return workspace!=='judge'&&isTeamLeaderRole()?'pTeam':'pSelect';
 }
@@ -6685,11 +6725,12 @@ function renderCompList() {
   if(scoped)active=active.filter(function(c){return String(c.code).toUpperCase()===requestedCode;});
   if(!active.some(function(c){return c.code===(_selComp&&_selComp.code);}))_selComp=null;
   var title=document.getElementById('judge-workspace-title');
-  title.textContent=scoped?requestedCode+' 심사':'대회 선택';
+  title.textContent=scoped?requestedCode+' 심사':'내 배정 대회';
+  document.getElementById('judge-assignment-links').hidden=!scoped;
 
   if (!active.length) {
     wrap.innerHTML = scoped
-      ? '<p class="kcl-context-note">선택한 대회가 아직 열리지 않았거나 계정에 심사 권한이 없습니다.</p><a class="kcl-inline-link" href="/">전체 대회</a>'
+      ? '<p class="kcl-context-note">선택한 대회가 아직 열리지 않았거나 이 계정에 심사 권한이 없습니다.</p>'
       : '<p class="kcl-context-note">평가할 수 있는 대회가 없습니다. 담당 팀장에게 대회 배정을 확인해주세요.</p>';
     updateSelectReviewButton_();
     return;
@@ -6700,7 +6741,7 @@ function renderCompList() {
     div.className = 'comp-card' + (_selComp && _selComp.code === c.code ? ' active' : '');
     div.dataset.kclCode=c.code;
     div.innerHTML =
-      '<div class="comp-card-top">' +
+      '<div class="comp-card-top assigned-comp-pick" role="button" tabindex="0" aria-pressed="false">' +
         compLogoHtml(c.code, 'comp-card-logo') +
         '<div class="comp-card-text">' +
           '<div class="comp-name">' + escHtml(c.name) + '</div>' +
@@ -6718,10 +6759,20 @@ function renderCompList() {
         : '');
     div.onclick = function() {
       _selComp = c;
-      document.querySelectorAll('.comp-card').forEach(function(el){ el.classList.remove('active'); });
-      div.classList.add('active');
+      wrap.querySelectorAll('.comp-card').forEach(function(el){el.classList.toggle('active',el===div);});
+      updateAssignedCardLabels_();
       updateSelectReviewButton_();
     };
+    var pick=div.querySelector('.assigned-comp-pick');
+    pick.addEventListener('keydown',function(event){
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();div.click();}
+    });
+    if(isTeamLeaderForCode_(c.code)&&!isAdminRole()){
+      var teamLink=document.createElement('a');
+      teamLink.className='kcl-inline-link assigned-team-link';
+      teamLink.href=KCLCompetitions.entry(c.code,'team');teamLink.textContent='이 대회 팀장 운영';
+      teamLink.addEventListener('click',function(event){event.stopPropagation();});div.appendChild(teamLink);
+    }
     var kcrModeActions = div.querySelector('[data-kcr-select-actions]');
     if (kcrModeActions) {
       var bindKcrMode = function(mode, handler){
@@ -6744,7 +6795,14 @@ function renderCompList() {
     _selComp = active[0];
     wrap.querySelector('.comp-card').classList.add('active');
   }
+  updateAssignedCardLabels_();
   updateSelectReviewButton_();
+}
+
+function updateAssignedCardLabels_(){
+  document.querySelectorAll('#comp-list .assigned-comp-pick').forEach(function(pick){
+    pick.setAttribute('aria-pressed',String(pick.closest('.comp-card').classList.contains('active')));
+  });
 }
 
 function goEval() {
@@ -15309,8 +15367,10 @@ document.addEventListener('focusout', cancelMobileFocusScroll_);
 // iOS Safari 더블탭 줌 방지 (단, 폼 컨트롤은 제외)
 var _lastTap = 0;
 document.addEventListener('touchend', function(e) {
-  // KCR uses CSS touch-action; cancelling touchend also cancels a rapid second button tap.
-  if (document.body.classList.contains('kcr-viewport-active') || (e.target.closest && e.target.closest('#pCuppingSetup'))) return;
+  // Real controls use touch-action. Cancelling touchend would also cancel
+  // fast taps on the step chooser, Next, scoring buttons and submission.
+  if (document.body.classList.contains('kcr-viewport-active') || (e.target.closest &&
+    e.target.closest('#pCuppingSetup,.assigned-comp-pick,button,a,label,input,textarea,select'))) return;
   var now = Date.now();
   if (now - _lastTap <= 350) {
     var t = e.target;
@@ -16136,7 +16196,12 @@ function kbcSubmit() {
   var timePenalty = timeDq ? 0 : kbcTimePenalty_();
   var kbcDqInfo = evalDisqualificationPayload_('KBC', timeDq, '시간 초과');
 
-  if (_kbcGeneratedComment && !_kbcCommentEdited) { toast('자동 생성 코멘트는 반드시 직접 수정해야 제출할 수 있습니다.', true); document.getElementById('kbc-comment').focus(); return; }
+  if (_kbcGeneratedComment && !_kbcCommentEdited) {
+    toast('자동 생성 코멘트는 반드시 직접 수정해야 제출할 수 있습니다.', true);
+    var commentInput=document.getElementById('kbc-comment');
+    if(window.KCLMobileScoreFlow)KCLMobileScoreFlow.revealInput(commentInput);
+    commentInput.focus();return;
+  }
   var isMain = kbcIsMainRound_();
   var presentationVal = kbcScoreValue_('kbc-presentation');
   var espressoVals = KBC_ESPRESSO.map(function(a){ return kbcScoreValue_(a.id); });
@@ -17066,7 +17131,12 @@ function mobSubmit() {
   var total = grossTotal;
   var timeRaw = onlySens ? '' : val_('mob-end-time').trim();
   var timeMs = timeRaw ? mobCurrentTimeMs_() : 0;
-  if (timeRaw && !/[0-9]/.test(timeRaw)) { toast('경기시간 형식을 확인해주세요', true); document.getElementById('mob-end-time').focus(); return; }
+  if (timeRaw && !/[0-9]/.test(timeRaw)) {
+    toast('경기시간 형식을 확인해주세요', true);
+    var timeInput=document.getElementById('mob-end-time');
+    if(window.KCLMobileScoreFlow)KCLMobileScoreFlow.revealInput(timeInput);
+    timeInput.focus();return;
+  }
   var timeText = timeRaw ? formatTimerMs_(timeMs, true) : '';
   var timePenalty = timeRaw ? mobTimePenaltyFromMs_(timeMs) : 0;
   var timeDq = timeRaw ? isMobTimeDqFromMs_(timeMs) : false;
@@ -20712,7 +20782,9 @@ function bootAdminCenterEntry_() {
 function isPaperEntryFrame_(){return window.parent!==window&&new URLSearchParams(window.location.search).get('paperEntry')==='1';}
 renderLogoSlots();
 setupCompetitionEntry_();
-if(!isPaperEntryFrame_()){
+if(window.KCLRolePreviewFrame){
+  KCLRolePreviewFrame.listen();
+}else if(!isPaperEntryFrame_()){
   var judgeLegacyLogin=document.getElementById('judge-legacy-login');
   if(isAdminCenterEntry_()){
     KCLOperatorLogin.mount(judgeLegacyLogin,{
@@ -20729,10 +20801,12 @@ if(!isPaperEntryFrame_()){
     onLogin:function(result){return completeAssessmentLogin_(result,false);}
   });
 }
-installBrowserBackGuard_();
-window.addEventListener('focus', function(){ refreshRegistryLiveState_(true); });
-document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') refreshRegistryLiveState_(true); });
-setTimeout(bootAdminCenterEntry_, 0);
+if(!window.KCLRolePreviewFrame){
+  installBrowserBackGuard_();
+  window.addEventListener('focus', function(){ refreshRegistryLiveState_(true); });
+  document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') refreshRegistryLiveState_(true); });
+  setTimeout(bootAdminCenterEntry_, 0);
+}
 </script>
 </body>
 </html>

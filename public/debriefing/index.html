@@ -651,7 +651,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 </style>
 <script src="/assets/kcr-sensory-tags.js?v=stage264"></script>
 <script src="/assets/debrief-summary.js?v=314"></script>
-<script src="/assets/kcl-api-shim.js?v=stage303"></script>
+<script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
 <script src="/assets/competition-catalog.js?v=327"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
@@ -661,7 +661,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
-<link rel="stylesheet" href="/assets/competition-portal.css?v=327">
+<link rel="stylesheet" href="/assets/competition-portal.css?v=335">
 <link rel="stylesheet" href="/assets/debrief-layout.css?v=306">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 </head>
@@ -677,7 +677,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
   <a id="debrief-entry-context" class="kcl-entry-context" href="/" hidden></a>
   <h2>선수 디브리핑</h2>
   <div id="debrief-logo" class="hero-logo-wrap"></div>
-  <p class="subtitle">본인 확인 후 점수를 조회할 수 있습니다</p>
+  <p class="subtitle">운영 계정 없이 이름과 연락처를 확인하고, 문자 인증 후 결과를 봅니다.</p>
   <div id="debrief-comp-field" hidden>
     <label class="section-label" for="sel-comp">대회 선택</label>
     <select id="sel-comp">
@@ -692,8 +692,8 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
   </div>
   <div id="public-identity-fields" hidden>
     <div class="section-label" id="identity-label">본인 확인</div>
-    <input type="text" id="inp-name" placeholder="이름" autocomplete="name" autocapitalize="off">
-    <input type="tel" id="inp-phone" data-kcl-phone placeholder="등록된 연락처" inputmode="numeric"
+    <input type="text" id="inp-name" aria-label="참가자 이름 또는 팀명" placeholder="이름" autocomplete="name" autocapitalize="off">
+    <input type="tel" id="inp-phone" aria-label="등록된 휴대폰 번호" data-kcl-phone placeholder="등록된 연락처" inputmode="numeric"
       autocomplete="tel" onkeydown="if(event.key==='Enter'&&!event.isComposing)doSendOTP()">
     <button class="btn" id="btn-send-otp" onclick="doSendOTP()">인증번호 받기</button>
   </div>
@@ -918,7 +918,7 @@ function setAdminPreviewMode_(active) {
   var subtitle = document.querySelector('#pStep1 .subtitle');
   if (publicFields) publicFields.style.display = active ? 'none' : '';
   if (previewBox) previewBox.classList.toggle('active', !!active);
-  if (subtitle) subtitle.textContent = active ? (isFullAdminActor_(_adminPreviewActor) ? '전체 대회 디브리핑 미리보기' : '담당 대회 디브리핑 미리보기') : '본인 확인 후 점수를 조회할 수 있습니다';
+  if (subtitle) subtitle.textContent = active ? (isFullAdminActor_(_adminPreviewActor) ? '전체 대회 디브리핑 미리보기' : '담당 대회 디브리핑 미리보기') : '운영 계정 없이 이름과 연락처를 확인하고, 문자 인증 후 결과를 봅니다.';
 }
 function populateDebriefCompetitions_(configs, includeClosed) {
   _configs = (configs || []).filter(function(config){return !includeClosed||!_adminPreviewAllowedCodes||_adminPreviewAllowedCodes.indexOf(config.code)>=0;});
@@ -2537,6 +2537,7 @@ document.addEventListener('focusin', function(e) {
 // iOS Safari 더블탭 줌 방지
 var _lastTap = 0;
 document.addEventListener('touchend', function(e) {
+  if(e.target.closest&&e.target.closest('button,a,label,input,select,textarea'))return;
   var now = Date.now();
   if (now - _lastTap <= 350) {
     var t = e.target;

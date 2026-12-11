@@ -14,6 +14,7 @@
     by('admin-overview-registry').href='/registry/'+(code?'?comp='+code:'');
     by('admin-overview-operations').href='/assessment/?admin=1'+(code?'&competition='+code:'');
     by('admin-overview-debrief').href='/debriefing/?from=admin&preview=1'+(code?'&comp='+code:'');
+    by('admin-overview-kcr-class').hidden=code!=='KCR';
   });
   const preview=by('site-icon-preview'),mode=by('site-icon-mode'),file=by('site-icon-file');
   const save=by('site-icon-save'),remove=by('site-icon-remove'),form=by('site-copy-form');

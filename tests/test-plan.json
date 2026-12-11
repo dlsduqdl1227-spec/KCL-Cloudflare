@@ -254,7 +254,9 @@
     "tests/stage329-operator-accounts-browser.test.mjs",
     "tests/stage331-page-motion-browser.test.mjs",
     "tests/stage333-site-appearance-browser.test.mjs",
-    "tests/stage334-home-shortcut-icons-browser.test.mjs"
+    "tests/stage334-home-shortcut-icons-browser.test.mjs",
+    "tests/stage335-mobile-score-access-browser.test.mjs",
+    "tests/stage336-judge-screen-preview-browser.test.mjs"
   ],
   "critical": [
     "tests/stage113-full-flow.test.mjs",
