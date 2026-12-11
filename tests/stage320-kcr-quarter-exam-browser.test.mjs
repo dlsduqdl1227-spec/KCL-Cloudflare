@@ -13,8 +13,10 @@ test('phone-only class login, accessible question navigation, draft restore and 
     await configure(api);const page=await qa.page(390,1000);
     await page.goto(qa.origin+'/');
     assert.equal(await page.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).count(),0);
-    await page.getByRole('link',{name:'KCR 코리아 커피 로스팅',exact:true}).click();
-    await page.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).click();
+    assert.equal(await page.locator('a[href^="/competition/"]').count(),0);
+    // Candidates receive a direct link; they do not need a judge account.
+    await page.goto(qa.origin+'/kcr-class/?view=exam');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('kclAssessmentSession')),null);
     await page.locator('#class-login-name').fill('QA 응시자');await page.locator('#class-login-phone').fill('01032000001');await page.getByRole('button',{name:'인증번호 받기',exact:true}).click();await page.locator('#class-login-code').waitFor();await page.locator('#class-login-code').fill(api.lastCode());await page.getByRole('button',{name:'확인하고 접속',exact:true}).click();await page.locator('#class-start').waitFor();
     assert.equal(await page.locator('#class-tabs').isVisible(),false);await page.locator('#class-start').click();await page.locator('#class-exam').waitFor();assert.equal(await page.locator('#class-choices input').count(),4);assert.equal(await page.locator('#class-question-numbers button').count(),25);
     await page.locator('#class-choices input').nth(0).check();await page.waitForFunction(()=>document.getElementById('class-save-state').textContent==='선택한 답안을 저장했습니다.');
