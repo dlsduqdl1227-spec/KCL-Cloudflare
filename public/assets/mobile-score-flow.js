@@ -9,8 +9,7 @@
     evalMob:{target:'mob-num',submit:'#mob-submit-btn',steps:[
       ['entry','참가자'],['technical','테크니컬'],['brewing','브루잉 센서리'],
       ['signature','시그니처'],['comment','코멘트'],['time','시연시간'],['finish','제출 확인']]},
-    evalKcac:{target:'kcac-num',submit:'button[onclick="kcacSubmitAll()"]',steps:[
-      ['entry','참가자·컵 배정'],['cup','컵 평가'],['finish','통합 확인·제출']]},
+    // KCAC, KCR and IKRC manage their own cup navigation and submission flow.
     evalMoc:{target:'moc-player-num',submit:'#moc-submit-btn',steps:[
       ['entry','참가자'],['session1','세션 1'],['session2','세션 2'],['answers','답안지 확인'],['finish','시간·제출']]},
     evalKtcc:{target:'ktcc-team-num',submit:'#ktcc-submit-btn',steps:[
@@ -85,12 +84,8 @@
     state.current=part;closeList(state);
     announce(state,'');
     update(state);
-    if(changed){
-      state.content.scrollTop=0;
-      if(metaIsKcacCup(state,part)&&typeof window.requestKcacGuideDraw_==='function')window.requestKcacGuideDraw_();
-    }
+    if(changed)state.content.scrollTop=0;
   }
-  function metaIsKcacCup(state,part){return state.form.id==='evalKcac'&&part.key==='cup';}
   function submitButton(state){
     return Array.from(state.form.querySelectorAll(state.plan.submit)).find(button=>
       !button.disabled&&visibleByRole(button,state.form)&&button.getClientRects().length);

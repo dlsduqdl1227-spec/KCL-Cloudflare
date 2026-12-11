@@ -2054,7 +2054,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/evaluation-attribute-layout.css?v=328">
 <script src="/assets/evaluation-navigation.js?v=328"></script>
 <link rel="stylesheet" href="/assets/mobile-score-flow.css?v=335">
-<script src="/assets/mobile-score-flow.js?v=335"></script>
+<script src="/assets/mobile-score-flow.js?v=337"></script>
 <script src="/assets/operational-health.js?v=259"></script>
 <link rel="stylesheet" href="/assets/kcl-appearance.css?v=327">
 <link rel="stylesheet" href="/assets/ktcc-finals.css?v=302">
@@ -2513,7 +2513,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <button class="submit-btn-nav" type="button" onclick="kcacSubmitAll()">전체 제출완료</button>
   </div>
   <div class="eval-content">
-    <section data-eval-step="entry">
     <div class="eval-hero-logo" data-comp-logo="KCAC"></div>
     <p class="review-edit-help" id="kcac-final-entry-guide" hidden>참가자를 선택하면 결선 평가 항목과 제출 버튼이 표시됩니다.</p>
     <div class="section-label">참가자 정보</div>
@@ -2522,9 +2521,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <div id="kcac-participant-complete" class="participant-complete-badge">✓ 평가완료</div>
     <input type="number" id="kcac-num" placeholder="참가자 번호" inputmode="numeric" oninput="applyParticipantNumberInput_('KCAC','kcac-num','kcac-name')">
     <input type="text" id="kcac-name" placeholder="선수명 (선택)">
-    </section>
     <div id="kcac-evaluation-body" style="display:none">
-    <div id="kcac-milk-pattern-setup" class="kcac-milk-pattern-setup" data-eval-step="entry">
+    <div id="kcac-milk-pattern-setup" class="kcac-milk-pattern-setup">
       <div class="section-label" style="margin-bottom:6px">1번 컵 로제타 선택</div>
       <div class="participant-picker-help" style="display:block;margin-bottom:10px">먼저 제공된 1번 컵이 FAST인지 SLOW인지 선택하세요. 2번 컵은 반대 로제타로 자동 배정되며, 두 평가 데이터는 서로 섞이지 않습니다.</div>
       <div class="kcac-milk-pattern-grid">
@@ -2535,7 +2533,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
       <div id="kcac-milk-pattern-status" class="participant-picker-help" style="display:block;margin-top:9px"></div>
     </div>
 
-    <div id="kcac-jar-evaluation-panel" data-eval-step="cup">
+    <div id="kcac-jar-evaluation-panel">
     <div class="sub-section"><div class="sub-section-title" id="kcac-cup-title">현재: 일반우유</div></div>
 
     <div class="kcac-cam-wrap" id="kcac-cam-wrap">
@@ -2588,7 +2586,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     </div>
     </div>
 
-    <div id="kcac-overall-comment-panel" data-eval-step="finish" style="display:none">
+    <div id="kcac-overall-comment-panel" style="display:none">
     <div class="divider"></div>
     <div class="section-label">시간초과 감점 (제출 단위 1회 적용)</div>
     <div class="pen-grid">
@@ -2614,8 +2612,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <button class="btn" onclick="kcacSubmitAll()">전체 잔 제출완료</button>
     </div>
     </div>
-    <div class="divider evaluation-flow-exit"></div>
-    <button class="btn-danger evaluation-flow-exit" onclick="backToSelect()">대회 선택으로</button>
+    <div class="divider"></div>
+    <button class="btn-danger" onclick="backToSelect()">대회 선택으로</button>
   </div>
 </div>
 
