@@ -4,14 +4,17 @@ import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 
 const qa=await createBrowserFixture(),out='tmp/stage281-qa';fs.mkdirSync(out,{recursive:true});
 const visibleHome=async page=>{
- assert.equal(await page.locator('.home-shell').evaluate(el=>getComputedStyle(el).opacity),'1');
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('.home-shell')).opacity==='1');
  assert.equal(await page.locator('.home-competitions a:visible').count(),6);
  assert.equal((await inspectPage(page)).pageOverflow,false);
  assert.deepEqual(page.qaErrors,[]);
 };
 try{
  for(const width of [360,768,1440]){
-  const page=await qa.page(width,950);await page.goto(qa.origin+'/');
+  const page=await qa.page(width,950);
+  // The updated intro is visible on the first visit even in a tab which saw the old version.
+  await page.addInitScript(()=>sessionStorage.setItem('kcl.homeIntro.seen.v1','1'));
+  await page.goto(qa.origin+'/');
   assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('kcl-home-intro')),true);
   await page.evaluate(()=>document.getAnimations().forEach(a=>{a.pause();a.currentTime=150;}));
   const first=await page.locator('#kcl-home-splash').evaluate(el=>({opacity:+getComputedStyle(el).opacity,pointer:getComputedStyle(el).pointerEvents}));

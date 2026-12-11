@@ -32,10 +32,14 @@
         if (typeof window.goBackContext_ === 'function') return window.goBackContext_();
         var sameOrigin = false;
         try { sameOrigin = new URL(document.referrer).origin === location.origin; } catch(e) {}
+        if(window.KCLPageMotion)window.KCLPageMotion.begin();
         if (sameOrigin && history.length > 1) history.back();
         else location.href = location.pathname.startsWith('/registry') ? '/admin/' : '/';
       };
-      nav.children[1].onclick = function () { location.href = '/'; };
+      nav.children[1].onclick = function () {
+        if(window.KCLPageMotion)window.KCLPageMotion.begin();
+        location.href = '/';
+      };
       document.body.prepend(nav);
       document.body.classList.add('kcl-added-navigation');
     }

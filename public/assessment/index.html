@@ -2033,7 +2033,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/final-evaluation-workflow.js?v=322"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=258">
-<script defer src="/assets/kcl-ui.js?v=213"></script>
+<script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/admin-workspace.css?v=277">
 <link rel="stylesheet" href="/assets/admin-appearance.css?v=327">
 <script defer src="/assets/operations-workspace.js?v=329"></script>
@@ -2055,7 +2055,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/paper-entry.css?v=304">
 <script defer src="/assets/paper-entry.js?v=304"></script>
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
-<link rel="stylesheet" href="/assets/kcl-shell.css?v=327">
+<link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
+<script defer src="/assets/kcl-page-motion.js?v=331"></script>
 <link rel="stylesheet" href="/assets/competition-portal.css?v=327">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
@@ -5162,6 +5163,7 @@ function goRootHome_() {
   try { hideOverlay && hideOverlay(); } catch(e) {}
   if (!confirmLeavingWork_('홈으로 이동')) return false;
   try { kclSaveActiveEvalDraftNow_(true); } catch(e) {}
+  if(window.KCLPageMotion)window.KCLPageMotion.begin();
   window.location.href = '/';
   return false;
 }
@@ -5178,8 +5180,11 @@ function goBackContext_() {
   if (activeId === 'pReviewEdit') { backToReviewList(); return false; }
   if (activeId === 'pRankingDetail') { backToRanking(); return false; }
   if (activeId === 'pReview' || activeId === 'pRanking' || activeId === 'pIkrcSeed') { showPanel(adminHomePanel_()); return false; }
-  if (activeId === 'pAdmin' && isAdminCenterEntry_()) { window.location.href = '/admin/'; return false; }
-  if (['pAdmin','pTeam','pSelect','pLogin'].indexOf(activeId)>=0) { window.location.href=requestedCompetitionHub_(); return false; }
+  if (['pAdmin','pTeam','pSelect','pLogin'].indexOf(activeId)>=0) {
+    if(window.KCLPageMotion)window.KCLPageMotion.begin();
+    window.location.href = activeId === 'pAdmin' && isAdminCenterEntry_() ? '/admin/' : requestedCompetitionHub_();
+    return false;
+  }
   if (!confirmLeavingWork_('이전 화면으로 이동')) return false;
   showPanel(adminHomePanel_());
   return false;
@@ -5203,6 +5208,7 @@ function prepareSelectPanel_() {
 }
 
 function showPanel(id) {
+  var motion=window.KCLPageMotion,previousView=motion&&motion.activeView();
   document.querySelectorAll('.panel').forEach(function(p){
     p.classList.remove('active');
     p.classList.remove('print-active');
@@ -5217,6 +5223,7 @@ function showPanel(id) {
   } else {
     window.scrollTo(0, 0);
   }
+  if(motion)motion.reveal(panel,previousView);
 }
 
 var _browserBackGuardInstalled = false;
@@ -5247,6 +5254,7 @@ function installBrowserBackGuard_() {
 }
 var _evaluationViewGeneration = 0;
 function showEval(id) {
+  var motion=window.KCLPageMotion,previousView=motion&&motion.activeView();
   var viewGeneration = ++_evaluationViewGeneration;
   clearTimeout(_kclDraftSaveTimer);
   document.querySelectorAll('.panel').forEach(function(p){
@@ -5260,6 +5268,7 @@ function showEval(id) {
   evaluation.dataset.evaluationRound = String((_selComp && _selComp.currentRound) || '');
   if(window.KCLEvaluationNavigation)KCLEvaluationNavigation.install(evaluation);
   window.scrollTo(0, 0);
+  if(motion)motion.reveal(evaluation,previousView);
   try {
     setTimeout(function(){
       if (viewGeneration !== _evaluationViewGeneration) return;

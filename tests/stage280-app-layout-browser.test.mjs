@@ -86,11 +86,20 @@ try{
   await check(judge,'judge-'+code);
   const quick=judge.locator('.eval-wrap.active .evaluation-section-navigation button:visible');
   if(await quick.count()){
-   const values=()=>judge.locator('.eval-wrap.active input,.eval-wrap.active textarea').evaluateAll(ns=>ns.map(n=>[n.id,n.value,n.checked,n.disabled]));
-   const beforeMove=await values(),tab=quick.last();
+   const tab=quick.last();
+   // Snapshot in the click's own dispatch, excluding independent timer/draft updates.
+   await tab.evaluate(button=>{
+    const values=()=>Array.from(document.querySelectorAll('.eval-wrap.active input,.eval-wrap.active textarea')).map(node=>[node.id,node.value,node.checked,node.disabled]);
+    document.addEventListener('click',event=>{
+     if(!button.contains(event.target))return;
+     const before=values();
+     button.addEventListener('click',()=>{window.__kclNavValues={before,after:values()};},{once:true});
+    },{capture:true,once:true});
+   });
    await tab.click();
    assert.equal(await tab.getAttribute('aria-current'),'location');
-   assert.deepEqual(await values(),beforeMove,'jumping between evaluation sections must not edit scores, locks or comments');
+   const values=await judge.evaluate(()=>window.__kclNavValues);
+   assert.deepEqual(values.after,values.before,'jumping between evaluation sections must not edit scores, locks or comments');
   }
  }
  for(const c of api.cases){

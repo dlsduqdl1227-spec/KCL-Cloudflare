@@ -96,4 +96,15 @@
     .kcl-admin-page .login button{width:100%}
   }
 }
+/* Feedback for real navigation, without moving content or intercepting clicks. */
+@media screen and (prefers-reduced-motion:no-preference){
+  html.kcl-page-pending::before{
+    content:"";position:fixed;z-index:10000;pointer-events:none;inset:env(safe-area-inset-top,0px) 0 auto;height:3px;
+    background:linear-gradient(90deg,transparent,#77777c,transparent) -60% 0/34% 100% no-repeat;
+    animation:kcl-page-progress .9s ease-in-out infinite;
+  }
+  .kcl-view-entering{animation:kcl-view-appear .2s ease-out both}
+  @keyframes kcl-page-progress{to{background-position:155% 0}}
+  @keyframes kcl-view-appear{from{opacity:.84}to{opacity:1}}
+}
 @media print{.kcl-site-header{display:none!important}}

@@ -250,7 +250,8 @@
     "tests/stage321-sms-mfa-browser.test.mjs",
     "tests/stage323-operator-security-browser.test.mjs",
     "tests/stage327-competition-workspaces-browser.test.mjs",
-    "tests/stage329-operator-accounts-browser.test.mjs"
+    "tests/stage329-operator-accounts-browser.test.mjs",
+    "tests/stage331-page-motion-browser.test.mjs"
   ],
   "critical": [
     "tests/stage113-full-flow.test.mjs",

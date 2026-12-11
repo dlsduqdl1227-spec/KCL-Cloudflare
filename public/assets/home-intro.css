@@ -4,13 +4,13 @@
  html.kcl-home-intro #kcl-home-splash{
   position:fixed;inset:0;z-index:5000;display:grid;place-items:center;
   background:#101012;pointer-events:none;
-  animation:kcl-splash-exit 1.55s cubic-bezier(.4,0,.2,1) both;
+  animation:kcl-splash-exit 1.15s cubic-bezier(.4,0,.2,1) both;
  }
  #kcl-home-splash-logo{
   display:block;width:clamp(180px,54vw,280px);height:auto;max-height:45dvh;
-  object-fit:contain;animation:kcl-logo-soften 1.55s ease both;
+  object-fit:contain;animation:kcl-logo-soften 1.15s ease both;
  }
- html.kcl-home-intro .home-shell{animation:kcl-home-appear .85s .55s ease both}
+ html.kcl-home-intro .home-shell{animation:kcl-home-appear .68s .35s ease both}
  @keyframes kcl-splash-exit{
   0%,32%{opacity:1;visibility:visible}
   100%{opacity:0;visibility:hidden}
