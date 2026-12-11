@@ -27,6 +27,32 @@ try{
  assert.match(await home.locator('#home-description').textContent(),/바리스타·브루잉·커핑·로스팅/);
  assert.equal(await home.locator('.home-formats dt').count(),3);
  assert.equal(await home.locator('.home-welcome a,.home-formats a').count(),0,'introduction is informative, not a public competition menu');
+ const brand=home.locator('.home-welcome-brand img');
+ assert.equal(await brand.getAttribute('src'),'/assets/logos/kcl.svg');
+ assert.equal(await brand.evaluate(img=>img.complete&&img.naturalWidth>0),true,'the existing KCL logo renders in the home introduction');
+ assert.equal(await home.locator('.home-coffee-art').count(),0);
+ const paletteDiff=await home.evaluate(()=>{
+  const sample=document.createElement('span');
+  sample.hidden=true;document.body.append(sample);
+  const colors=[
+   ['.kcl-home','backgroundColor','bg'],
+   ['.kcl-site-header','backgroundColor','bar'],
+   ['.home-welcome','backgroundColor','paper'],
+   ['.home-welcome','borderTopColor','line'],
+   ['.home-welcome-brand','backgroundColor','action'],
+   ['.home-eyebrow','color','muted'],
+   ['.home-role-card','backgroundColor','paper'],
+   ['.home-role-arrow','backgroundColor','tint'],
+   ['.home-formats','borderTopColor','line']
+  ];
+  try {
+   return colors.filter(([selector,property,token])=>{
+    sample.style.color='var(--kcl-shell-'+token+')';
+    return getComputedStyle(document.querySelector(selector))[property]!==getComputedStyle(sample).color;
+   });
+  } finally {sample.remove();}
+ });
+ assert.deepEqual(paletteDiff,[],'the homepage uses existing KCL shell colors, not a separate palette');
  assert.deepEqual(await home.locator('.home-role-nav a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['/assessment/?workspace=judge','/debriefing/','/admin/']);
  assert.equal(await home.locator('.home-competitions, [data-kcl-code], a[href^="/competition/"]').count(),0);
  assert.equal(await home.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).count(),0);
