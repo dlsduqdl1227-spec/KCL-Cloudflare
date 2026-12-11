@@ -100,11 +100,16 @@ test('home separates judge login, player OTP and the admin center; mixed assignm
     judge.on('request',recordLogo);
     await judge.goto(qa.origin+'/');
     assert.equal(await judge.locator('.home-competitions, [data-kcl-code], a[href^="/competition/"]').count(),0);
+    await judge.waitForFunction(()=>[...document.querySelectorAll('.home-guide-item img')].every(img=>img.complete&&img.naturalWidth>0));
+    const guideLogos=await judge.locator('.home-guide-item img').evaluateAll(imgs=>imgs.map(img=>new URL(img.src).pathname));
+    assert.equal(guideLogos.length,6,'the public guide has six informational logos');
+    assert.deepEqual([...new Set(logosBeforeLogin)].sort(),guideLogos.sort(),'only guide logos are loaded before leaving home');
+    logosBeforeLogin.length=0;
     await judge.locator('.home-role-nav a[href^="/assessment/"]').tap();
     await judge.locator('#pLogin.active').waitFor();
     assert.equal(await judge.locator('#pSelect').isVisible(),false);
     assert.equal(await judge.locator('#comp-list .comp-card,.comp-card-logo').count(),0);
-    assert.deepEqual(logosBeforeLogin,[]);
+    assert.deepEqual(logosBeforeLogin,[],'the judging login does not fetch competition logos');
     judge.off('request',recordLogo);
     await judge.locator('#kcl-login-email').fill(email);
     await judge.locator('#kcl-login-password').fill(password);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {createAllDebriefFixture} from './helpers/all-debrief-fixture.mjs';
 import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
 import {auditTextContrast} from './helpers/contrast-audit.mjs';
@@ -22,25 +23,43 @@ async function check(page,label,root='body'){
 try{
  const home=await qa.page();await home.goto(qa.origin+'/');
  await home.waitForFunction(()=>!document.documentElement.classList.contains('kcl-home-intro'));
- const title='코리아커피리그 평가시스템',labels=['대회 평가','선수 디브리핑','운영센터'];
- assert.deepEqual(await home.getByRole('heading').allTextContents(),[title]);
- assert.equal(await home.locator('.kcl-site-header').innerText(),title);
- assert.equal((await home.getByRole('main').innerText()).replace(/[→\s]+/g,''),labels.join('').replace(/\s+/g,''),'no duplicate or promotional copy in the home menu');
- for(const label of labels)assert.equal(await home.getByRole('navigation',{name:'홈 메뉴'}).getByRole('link',{name:label,exact:true}).count(),1);
- const brand=home.locator('.home-brand-mark img');
+ const title='코리아커피리그 평가 시스템',labels=['대회 평가','선수 디브리핑','운영센터'];
+ const welcome=home.locator('.home-welcome');
+ assert.deepEqual(await home.getByRole('heading',{level:1}).allTextContents(),[title]);
+ assert.equal(await home.title(),title);
+ assert.equal(await welcome.innerText(),title);
+ const menu=home.getByRole('navigation',{name:'홈 메뉴'});
+ assert.equal((await menu.innerText()).replace(/[→\s]+/g,''),labels.join('').replace(/\s+/g,''),'the entry menu needs no explanatory copy');
+ for(const label of labels)assert.equal(await menu.getByRole('link',{name:label,exact:true}).count(),1);
+ const brand=welcome.locator('.home-welcome-brand img');
  assert.equal(await brand.getAttribute('src'),'/assets/logos/kcl.svg');
  assert.equal(await brand.evaluate(img=>img.complete&&img.naturalWidth>0),true,'the existing KCL logo renders next to the title');
  assert.equal(await home.locator('.home-coffee-art').count(),0);
+ const guide=home.getByRole('region',{name:'대회 안내',exact:true}),sandbox={window:{}};
+ runInNewContext(fs.readFileSync('public/assets/competition-catalog.js','utf8'),sandbox);
+ const advertised=Array.from(sandbox.window.KCLCompetitions.all).filter(c=>c.code!=='KCAC');
+ assert.equal(await guide.locator('a,button,[onclick],[role=button],[tabindex]').count(),0,'the guide is not a public competition selection menu');
+ const listings=await guide.getByRole('listitem').evaluateAll(rows=>rows.map(row=>({
+  name:row.querySelector('h3').textContent,
+  logo:row.querySelector('img').getAttribute('src'),
+  summary:row.querySelector('p').textContent
+ })));
+ assert.deepEqual(listings.map(({name,logo})=>[name,logo]),advertised.map(c=>[c.label,'/assets/logos/'+c.logo]),'the guide uses the official competition names and marks while KCAC is paused');
+ assert.ok(listings.every(({summary})=>summary.length>0&&summary.length<=40),'one short sentence per competition');
+ await home.waitForFunction(()=>[...document.querySelectorAll('.home-guide-item img')].every(img=>img.complete&&img.naturalWidth>0));
  const paletteDiff=await home.evaluate(()=>{
   const sample=document.createElement('span');
   sample.hidden=true;document.body.append(sample);
   const colors=[
    ['.kcl-home','backgroundColor','bg'],
-   ['.kcl-site-header','backgroundColor','bar'],
+   ['.home-welcome','backgroundColor','paper'],
+   ['.home-welcome','borderTopColor','line'],
    ['#home-title','color','ink'],
-   ['.home-brand-mark','backgroundColor','action'],
+   ['.home-welcome-brand','backgroundColor','action'],
    ['.home-role-card','backgroundColor','paper'],
    ['.home-role-arrow','backgroundColor','tint'],
+   ['.home-guide-item img','backgroundColor','action'],
+   ['.home-guide-item p','color','muted'],
    ['.home-admin-link','borderTopColor','line']
   ];
   try {
@@ -57,9 +76,14 @@ try{
  await check(home,'home');
  for(const width of [768,1440]){
   await home.setViewportSize({width,height:900});
+  const hero=await welcome.boundingBox(),heading=await home.locator('#home-title').boundingBox();
+  const logo=await brand.boundingBox(),nav=await home.locator('.home-role-nav').boundingBox();
+  assert.ok(hero.height>nav.height&&hero.y+hero.height<nav.y&&heading.x<logo.x,'the home panel gives the title and logo visual priority');
   const tops=await home.locator('.home-role-nav a:visible').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top));
   assert.equal(tops[0],tops[1],'judge and player entrances sit together on desktop');
   assert.ok(tops[2]>tops[0],'admin entrance stays secondary');
+  const guideBox=await guide.boundingBox();
+  assert.ok(nav.y+nav.height<guideBox.y&&guideBox.y+guideBox.height<=900,'the six guide items fit below the public menu');
  }
  const phone=await qa.page(320,568,{isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  await phone.goto(qa.origin+'/');
@@ -85,6 +109,15 @@ try{
    assert.ok(row.height>=(i<2?68:44)&&row.nameSize>=(i<2?16:14)&&row.nameFits&&row.hasArrow,'readable role links at '+width);
   });
   assert.ok(list.bottom<=height,'all three entrances are visible at '+width+'×'+height);
+  const logo=await phone.locator('.home-welcome-brand').boundingBox(),heading=await phone.locator('#home-title').boundingBox();
+  assert.ok(logo.y+logo.height<=heading.y&&heading.y+heading.height<=list.rows[0].top,'mobile branding sits above the menu');
+  const compactGuide=await phone.locator('.home-guide-item').evaluateAll(rows=>rows.map(row=>{
+   const r=row.getBoundingClientRect();
+   return {top:r.top,bottom:r.bottom,nameFits:row.querySelector('h3').scrollWidth<=row.querySelector('h3').clientWidth+1};
+  }));
+  assert.equal(compactGuide.length,6);
+  assert.ok(compactGuide.every(row=>row.nameFits)&&compactGuide[0].top===compactGuide[1].top&&compactGuide[2].top>compactGuide[0].top,'two readable guide columns even on narrow screens');
+  if(width===390)assert.ok(compactGuide.at(-1).bottom<=height,'all six logos and summaries are visible on a 390px phone');
   assert.equal(await phone.locator('#home-title').evaluate(h=>h.scrollWidth<=h.clientWidth+1),true,'title does not clip at '+width);
   assert.equal((await inspectPage(phone)).pageOverflow,false);
   if(width===320||width===390)await phone.screenshot({path:out+'/home-touch-'+width+'.png'});
