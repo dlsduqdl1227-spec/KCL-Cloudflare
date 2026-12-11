@@ -12,12 +12,12 @@
   <meta name="theme-color" content="#f5f5f7">
   <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
   <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
-  <link rel="stylesheet" href="/assets/competition-portal.css?v=335">
+  <link rel="stylesheet" href="/assets/competition-portal.css?v=338">
   <link rel="stylesheet" href="/assets/home-intro.css?v=331">
   <script src="/assets/home-intro.js?v=331"></script>
   <script defer src="/assets/kcl-page-motion.js?v=331"></script>
   <script defer src="/assets/kcl-ui.js?v=331"></script>
-  <script defer src="/assets/site-copy.js?v=333"></script>
+  <script defer src="/assets/site-copy.js?v=338"></script>
 </head>
 <body class="kcl-home kcl-shell-page" data-kcl-page="home">
   <div id="kcl-home-splash" hidden aria-hidden="true">
@@ -28,25 +28,13 @@
   </div></header>
   <main class="home-shell">
     <header class="home-intro">
-      <h1 id="home-title">대회를 선택하세요</h1>
-      <p class="kcl-lede" id="home-description"></p>
+      <h1 id="home-title">이용 메뉴</h1>
+      <p class="kcl-lede" id="home-description">이용하실 메뉴를 선택해주세요.</p>
     </header>
     <nav class="home-role-nav" aria-label="역할별 이용 메뉴">
-      <a href="/assessment/?workspace=judge"><strong>대회 평가</strong><small>심사위원·팀장</small></a>
-      <a href="/debriefing/"><strong>선수 디브리핑</strong><small>문자 본인 확인</small></a>
-      <a href="/admin/"><strong>운영센터</strong><small>관리자 전용</small></a>
-    </nav>
-    <nav id="home-actions" class="home-competition-nav" aria-label="대회 목록" tabindex="-1">
-      <ul class="home-competitions">
-        <li><a class="kcl-competition-card" data-kcl-code="KBC" href="/competition/?comp=KBC"><span class="kcl-competition-logo"><img src="/assets/logos/kbc.635a88067c9e.png" alt="" width="34" height="34"></span><span class="kcl-competition-copy"><strong>KBC</strong><small>바리스타 챔피언십</small></span><span class="kcl-competition-chevron" aria-hidden="true">›</span></a></li>
-        <li><a class="kcl-competition-card" data-kcl-code="KTCC" href="/competition/?comp=KTCC"><span class="kcl-competition-logo"><img src="/assets/logos/ktcc.c29d59851490.png" alt="" width="34" height="34"></span><span class="kcl-competition-copy"><strong>KTCC</strong><small>팀 커핑 챔피언십</small></span><span class="kcl-competition-chevron" aria-hidden="true">›</span></a></li>
-        <li><a class="kcl-competition-card" data-kcl-code="MOC" href="/competition/?comp=MOC"><span class="kcl-competition-logo"><img src="/assets/logos/moc.af6a6bf043f7.png" alt="" width="34" height="34"></span><span class="kcl-competition-copy"><strong>MOC</strong><small>마스터 오브 커핑</small></span><span class="kcl-competition-chevron" aria-hidden="true">›</span></a></li>
-        <li><a class="kcl-competition-card" data-kcl-code="MOB" href="/competition/?comp=MOB"><span class="kcl-competition-logo"><img src="/assets/logos/mob.e47166f20c3e.png" alt="" width="34" height="34"></span><span class="kcl-competition-copy"><strong>MOB</strong><small>마스터 오브 브루잉</small></span><span class="kcl-competition-chevron" aria-hidden="true">›</span></a></li>
-        <li><a class="kcl-competition-card" data-kcl-code="KCR" href="/competition/?comp=KCR"><span class="kcl-competition-logo"><img src="/assets/logos/kcr.5cb74ccbba71.png" alt="" width="34" height="34"></span><span class="kcl-competition-copy"><strong>KCR</strong><small>코리아 커피 로스팅</small></span><span class="kcl-competition-chevron" aria-hidden="true">›</span></a></li>
-        <li><a class="kcl-competition-card" data-kcl-code="IKRC" href="/competition/?comp=IKRC"><span class="kcl-competition-logo"><img src="/assets/logos/ikrc.74e44d111296.png" alt="" width="34" height="34"></span><span class="kcl-competition-copy"><strong>IKRC</strong><small>이카와 로스팅 챔피언십</small></span><span class="kcl-competition-chevron" aria-hidden="true">›</span></a></li>
-        <!-- KCAC: temporarily hide this home card without changing its records or existing links. -->
-        <li hidden><a class="kcl-competition-card" data-kcl-code="KCAC" href="/competition/?comp=KCAC"><span class="kcl-competition-logo"><img src="/assets/logos/kcac.8fc71deb554e.png" alt="" width="34" height="34"></span><span class="kcl-competition-copy"><strong>KCAC</strong><small>커피 아트 챔피언십</small></span><span class="kcl-competition-chevron" aria-hidden="true">›</span></a></li>
-      </ul>
+      <a href="/assessment/?workspace=judge"><span><strong>대회 평가</strong><small>심사위원·팀장 로그인</small></span><span class="home-role-arrow" aria-hidden="true">→</span></a>
+      <a href="/debriefing/"><span><strong>선수 디브리핑</strong><small>문자 인증으로 결과 확인</small></span><span class="home-role-arrow" aria-hidden="true">→</span></a>
+      <a href="/admin/"><span><strong>운영센터</strong><small>관리자 전용</small></span><span class="home-role-arrow" aria-hidden="true">→</span></a>
     </nav>
   </main>
 </body>

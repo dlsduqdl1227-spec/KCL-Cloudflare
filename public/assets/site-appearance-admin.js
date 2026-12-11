@@ -42,11 +42,12 @@
     title.value=copy.title;
     description.value=copy.description;
     const competition=KCLCompetitions.get(activeScope);
-    title.placeholder=competition?.label||'대회를 선택하세요';
-    description.placeholder=competition?.name||'심사 · 선수 디브리핑 · 팀장 운영';
-    const href=new URL(competition?KCLCompetitions.hub(competition.code):'/',location.origin);
+    title.placeholder=competition?.label||'이용 메뉴';
+    description.placeholder=competition?'선택한 대회에 표시할 안내':'이용하실 메뉴를 선택해주세요.';
+    const href=new URL(competition?KCLCompetitions.entry(competition.code,'judge'):'/',location.origin);
     if(copy.revision)href.searchParams.set('appearance',copy.revision);
     pageLink.href=href.href;
+    pageLink.textContent=competition?'심사 화면 보기':'홈 화면 보기';
   }
   async function run(action){
     if(busy)return;
@@ -123,7 +124,7 @@
       copy=result.copy;showCopy();
       // A unique preview URL also refreshes after restoring both default fields.
       const href=new URL(pageLink.href);href.searchParams.set('appearance',copy.revision||crypto.randomUUID());pageLink.href=href.href;
-      report('안내 문구를 저장했습니다. 공개 화면에서 확인할 수 있습니다.');
+      report('안내 문구를 저장했습니다. '+(activeScope==='home'?'홈에서 확인할 수 있습니다.':'해당 대회 심사 화면에서 확인할 수 있습니다.'));
     });
   });
 })();

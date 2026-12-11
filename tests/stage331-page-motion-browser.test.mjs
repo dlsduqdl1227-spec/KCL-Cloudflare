@@ -32,18 +32,18 @@ test('site navigation shows a non-blocking progress line and reveals the new pag
             animates:bar.animationName,pointer:bar.pointerEvents,overflow:el.scrollWidth>el.clientWidth+1}));
         },{once:true});
       });
-      await page.route(/\/competition\/\?comp=KCR$/,async route=>{
+      await page.route(/\/debriefing\/$/,async route=>{
         await new Promise(resolve=>setTimeout(resolve,350));
         await route.continue();
       });
       const [probe]=await Promise.all([
         page.waitForEvent('console',{predicate:message=>message.text().startsWith('kcl-motion-probe ')}),
-        page.waitForRequest(request=>request.isNavigationRequest()&&new URL(request.url()).pathname==='/competition/'),
-        page.locator('.home-competitions a[data-kcl-code=KCR]').click()
+        page.waitForRequest(request=>request.isNavigationRequest()&&new URL(request.url()).pathname==='/debriefing/'),
+        page.locator('.home-role-nav a[href="/debriefing/"]').click()
       ]);
       assert.deepEqual(JSON.parse(probe.text().slice('kcl-motion-probe '.length)),
         {pending:true,animates:'kcl-page-progress',pointer:'none',overflow:false});
-      await page.waitForURL('**/competition/?comp=KCR');
+      await page.waitForURL('**/debriefing/');
       await page.waitForFunction(()=>document.documentElement.dataset.qaArrival==='1');
       assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('kcl-page-pending')),false);
       assert.equal(await page.evaluate(()=>localStorage.getItem('kcl.evalDraft.motion-qa')),'keep-draft');
@@ -109,14 +109,14 @@ test('reduced motion, blocked assets and non-navigation clicks leave pages usabl
     await reduced.close();
 
     const normal=await qa.page(390,860);
-    await normal.goto(qa.origin+'/competition/?comp=KCR');
+    await normal.goto(qa.origin+'/');
     assert.deepEqual(await normal.evaluate(()=>{
       const anchor=document.createElement('a');
       document.body.append(anchor);
       const pending=()=>document.documentElement.classList.contains('kcl-page-pending');
       const click=extra=>anchor.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,...extra}));
       // Use the real skip control for same-document navigation; no new page should be loading.
-      anchor.href='#portal-title';anchor.click();const hash=pending();
+      anchor.href='#home-title';anchor.click();const hash=pending();
       anchor.href='/admin/';anchor.addEventListener('click',event=>event.preventDefault(),{once:true});
       anchor.click();const cancelled=pending();
       anchor.target='_blank';click({ctrlKey:true});const modified=pending();anchor.remove();
@@ -127,8 +127,8 @@ test('reduced motion, blocked assets and non-navigation clicks leave pages usabl
     await normal.close();
     const noMotionScript=await qa.page(390,860);
     await noMotionScript.route('**/assets/kcl-page-motion.js*',route=>route.abort());
-    await noMotionScript.goto(qa.origin+'/competition/?comp=KCR');
-    await noMotionScript.locator('#portal-judge').click();
+    await noMotionScript.goto(qa.origin+'/');
+    await noMotionScript.locator('.home-role-nav a[href^="/assessment/"]').click();
     await noMotionScript.locator('#judge-entry-title').waitFor();
     assert.equal(await noMotionScript.locator('html').evaluate(el=>el.classList.contains('kcl-page-pending')),false);
     await noMotionScript.close();

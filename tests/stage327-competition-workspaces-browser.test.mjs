@@ -35,10 +35,10 @@ try{
  assert.equal(adminOnly.code,'ADMIN_LOGIN_REQUIRED');
  const records=snapshot();
  const page=await qa.page(360,850);
- await open(page,'/competition/?comp=KCR');
- await page.locator('#portal-team').click();
- await page.locator('#judge-entry-context').waitFor();
- assert.match(await page.locator('#judge-entry-context').innerText(),/KCR/);
+ await open(page,'/assessment/?competition=KCR&workspace=team');
+ assert.equal(await page.locator('#judge-entry-title').textContent(),'팀장 운영 로그인');
+ assert.doesNotMatch(await page.locator('#pLogin').innerText(),/KCR/);
+ assert.equal(await page.locator('#comp-list .comp-card').count(),0);
  assert.equal(await page.locator('#inp-security-code').isVisible(),false);
  await login(page,mixed);
  await leaveTeamEnrollment(page);
@@ -64,7 +64,7 @@ try{
   assert.deepEqual(await auditTextContrast(page,'#pTeam'),[]);
  }
  // The same account can judge only its assigned MOB role, even on reload.
- await open(page,'/competition/?comp=MOB');await page.locator('#portal-judge').click();
+ await open(page,'/assessment/?competition=MOB&workspace=judge');
  await page.locator('#pSelect.active').waitFor();
  assert.equal(await page.locator('#comp-list .comp-card').count(),1);
  assert.equal(await page.locator('#btn-eval').innerText(),'MOB 헤드 켈리브레이션 입력');
@@ -89,13 +89,19 @@ try{
  await open(player,'/debriefing/?comp=KCR');await player.getByText('이 대회의 디브리핑은 아직 공개되지 않았습니다.',{exact:true}).waitFor();
  assert.equal(await player.locator('#public-identity-fields').isVisible(),false);
  assert.equal(await player.locator('#sel-comp option[value=MOB]').count(),0);
- await open(player,'/competition/?comp=MOB');await player.locator('#portal-player').click();
+ await open(player,'/debriefing/?comp=MOB');
  await player.waitForFunction(()=>document.getElementById('sel-comp')?.value==='MOB');
  await player.locator('#public-identity-fields').waitFor();
  assert.equal(await player.locator('#sel-comp').inputValue(),'MOB');
  assert.equal(await player.locator('#debrief-comp-field').isVisible(),false);
  await player.locator('#inp-phone').fill('01032000001');
  assert.equal(await player.locator('#inp-phone').inputValue(),'010-3200-0001');
+ await player.locator('#debrief-entry-context').click();await player.waitForURL(qa.origin+'/debriefing/');
+ await player.locator('#debrief-comp-field').waitFor();
+ assert.equal(await player.locator('#sel-comp option[value=MOB]').count(),1);
+ await open(player,'/debriefing/?comp=MOB');
+ await player.getByRole('button',{name:/뒤로가기/}).click();
+ await player.waitForURL(qa.origin+'/debriefing/');
  // The login form does not display an unused code field, but still honors an
  // active code until an authenticated administrator deletes that setting.
  api.env.KCL_LOGIN_SECURITY_PEPPER='fixture-only-security-code-pepper';

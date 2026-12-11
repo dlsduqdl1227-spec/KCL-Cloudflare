@@ -90,24 +90,45 @@ test('home separates judge login, player OTP and the admin center; mixed assignm
     const enrollment=await api.rpc('requestOperatorAccountSms',{mode:'team',email,name,phone});
     await api.rpc('completeOperatorAccountSms',{challengeToken:enrollment.challengeToken,code:mailbox.get(phone),password});
     const judge=await qa.page(390,844,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    const logosBeforeLogin=[];
+    const recordLogo=request=>{
+      const path=new URL(request.url()).pathname;
+      if(path.startsWith('/assets/logos/')&&path.endsWith('.png'))logosBeforeLogin.push(path);
+    };
+    judge.on('request',recordLogo);
     await judge.goto(qa.origin+'/');
+    assert.equal(await judge.locator('.home-competitions, [data-kcl-code], a[href^="/competition/"]').count(),0);
     await judge.locator('.home-role-nav a[href^="/assessment/"]').tap();
     await judge.locator('#pLogin.active').waitFor();
     assert.equal(await judge.locator('#pSelect').isVisible(),false);
+    assert.equal(await judge.locator('#comp-list .comp-card,.comp-card-logo').count(),0);
+    assert.deepEqual(logosBeforeLogin,[]);
+    judge.off('request',recordLogo);
     await judge.locator('#kcl-login-email').fill(email);
     await judge.locator('#kcl-login-password').fill(password);
     await judge.locator('.kcl-credential-entry form').getByRole('button',{name:'로그인',exact:true}).tap();
     await judge.locator('#pSelect.active').waitFor();
     assert.equal(await judge.locator('#judge-workspace-title').textContent(),'내 배정 대회');
     assert.deepEqual((await judge.locator('#comp-list .comp-card').evaluateAll(cards=>cards.map(card=>card.dataset.kclCode))).sort(),['KBC','KCR','MOB']);
+    assert.equal(await judge.locator('#comp-list .comp-card-logo:visible').count(),3);
+    assert.deepEqual(await judge.locator('#comp-list .assigned-kcr-exam').evaluateAll(links=>links.map(link=>link.closest('.comp-card').dataset.kclCode)),['KCR']);
     assert.deepEqual(await judge.locator('.assigned-team-link').evaluateAll(links=>links.map(link=>link.closest('.comp-card').dataset.kclCode)),['KCR']);
     await judge.locator('.assigned-team-link').tap();
     await judge.locator('#pTeam.active [data-team-competition=KCR]').waitFor();
     assert.equal(await judge.locator('#pTeam.active [data-team-competition]').count(),1);
     await judge.goto(qa.origin+'/admin/');
     assert.equal(await judge.locator('#adminMain').isVisible(),false);
+    await judge.goto(qa.origin+'/assessment/?workspace=judge');
+    await judge.locator('#pSelect.active').getByRole('button',{name:'로그아웃',exact:true}).tap();
+    await judge.locator('#pLogin.active').waitFor();
+    assert.equal(await judge.locator('#comp-list .comp-card').count(),0);
+    await judge.goto(qa.origin+'/assessment/?competition=KCR&workspace=judge');
+    assert.doesNotMatch(await judge.locator('#pLogin.active').innerText(),/KCR/);
+    assert.equal(await judge.locator('#comp-list .comp-card').count(),0);
 
     const player=await qa.page(390,844,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    const playerNavigation=[];
+    player.on('request',request=>{if(request.isNavigationRequest())playerNavigation.push(new URL(request.url()).pathname);});
     await player.goto(qa.origin+'/');
     await player.locator('.home-role-nav a[href="/debriefing/"]').tap();
     await player.locator('#sel-comp').selectOption('MOB');
@@ -122,6 +143,7 @@ test('home separates judge login, player OTP and the admin center; mixed assignm
     await player.locator('#btn-verify').tap();
     await player.locator('#pResult.active').waitFor();
     assert.equal(await player.locator('#res-name').textContent(),participant.name);
+    assert.deepEqual(playerNavigation,['/','/debriefing/']);
     assert.deepEqual(judge.qaErrors,[]);assert.deepEqual(player.qaErrors,[]);
   }finally{globalThis.fetch=originalFetch;await qa.close();api.close();}
 });

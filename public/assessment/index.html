@@ -2030,7 +2030,8 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script src="/assets/competition-catalog.js?v=327"></script>
+<script src="/assets/competition-catalog.js?v=338"></script>
+<script src="/assets/site-copy.js?v=338"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
 <script src="/assets/operator-login.js?v=330"></script>
@@ -2064,7 +2065,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
-<link rel="stylesheet" href="/assets/competition-portal.css?v=335">
+<link rel="stylesheet" href="/assets/competition-portal.css?v=338">
 <link rel="stylesheet" href="/assets/ikrc-final-timetable.css?v=282">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 <script defer src="/assets/ikrc-final-timetable.js?v=282"></script>
@@ -2124,7 +2125,6 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 
 <!-- 1: 로그인 -->
 <div id="pLogin" class="panel kcl-entry-panel active">
-  <a id="judge-entry-context" class="kcl-entry-context" href="/" hidden></a>
   <h2 id="judge-entry-title">대회 평가 로그인</h2>
   <p id="judge-entry-help" style="text-align:center;color:var(--muted);margin-bottom:24px;font-size:13px;line-height:1.6">
     심사위원·팀장 전용입니다. 로그인하면 배정된 대회만 표시됩니다.
@@ -2145,6 +2145,10 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
     <a class="kcl-inline-link" href="/assessment/?workspace=judge">내 배정 대회 전체 보기</a>
   </div>
   <div id="comp-list"></div>
+  <section id="judge-comp-announcement" aria-label="배정 대회 안내" hidden>
+    <h3 id="judge-comp-announcement-title"></h3>
+    <p id="judge-comp-announcement-text" class="kcl-context-note"></p>
+  </section>
   <div class="divider"></div>
   <button class="btn-outline" id="btn-calibration-station" style="display:none" onclick="goCalibration('station')">전체 켈리브레이션</button>
   <button class="btn-outline" id="btn-calibration-all" style="display:none" onclick="goCalibration('all')">전체 켈리브레이션</button>
@@ -5103,18 +5107,10 @@ function requestedAssessmentWorkspace_() {
   var workspace=query.get('workspace');
   return workspace==='team'||workspace==='judge'?workspace:'';
 }
-function requestedCompetitionHub_() {
-  var comp=window.KCLCompetitions&&KCLCompetitions.get(requestedCompetitionCode_());
-  return comp?KCLCompetitions.hub(comp.code):'/';
-}
 function setupCompetitionEntry_() {
-  var comp=window.KCLCompetitions&&KCLCompetitions.get(requestedCompetitionCode_());
-  if(!comp)return;
-  var team=requestedAssessmentWorkspace_()==='team',context=document.getElementById('judge-entry-context');
-  context.href=KCLCompetitions.hub(comp.code);context.dataset.kclCode=comp.code;
-  context.textContent=comp.code+' · '+comp.label;context.hidden=false;
-  document.getElementById('judge-entry-title').textContent=team?'팀장 운영 로그인':'심사 로그인';
-  document.getElementById('judge-entry-help').textContent=team?'담당 대회에 등록된 팀장의 이름과 연락처를 입력하세요.':'등록된 이름과 연락처를 입력하세요.';
+  if(requestedAssessmentWorkspace_()!=='team')return;
+  document.getElementById('judge-entry-title').textContent='팀장 운영 로그인';
+  document.getElementById('judge-entry-help').textContent='로그인하면 담당 대회의 운영 메뉴를 이용할 수 있습니다.';
 }
 function judgeEntryUrl_(cfg) {
   var code = String(cfg && cfg.code || '').trim().toUpperCase();
@@ -5221,7 +5217,11 @@ function goBackContext_() {
   if (activeId === 'pReview' || activeId === 'pRanking' || activeId === 'pIkrcSeed') { showPanel(adminHomePanel_()); return false; }
   if (['pAdmin','pTeam','pSelect','pLogin'].indexOf(activeId)>=0) {
     if(window.KCLPageMotion)window.KCLPageMotion.begin();
-    window.location.href = activeId === 'pAdmin' && isAdminCenterEntry_() ? '/admin/' : requestedCompetitionHub_();
+    if(activeId === 'pTeam' && requestedAssessmentWorkspace_() === 'team') {
+      window.location.href = '/assessment/?workspace=judge';
+    } else {
+      window.location.href = activeId === 'pAdmin' && isAdminCenterEntry_() ? '/admin/' : '/';
+    }
     return false;
   }
   if (!confirmLeavingWork_('이전 화면으로 이동')) return false;
@@ -5256,6 +5256,7 @@ function showPanel(id) {
   if (id === 'pSelect') prepareSelectPanel_();
   var panel = document.getElementById(id);
   panel.classList.add('active');
+  renderLogoSlots(panel);
   try { document.body.classList.toggle('kcl-admin-scroll-mode', id === 'pAdmin' || id === 'pTeam'); } catch(e) {}
   if (id === 'pAdmin' || id === 'pTeam') {
     panel.scrollTop = 0;
@@ -5304,6 +5305,7 @@ function showEval(id) {
   document.querySelectorAll('.eval-wrap').forEach(function(e){ e.classList.remove('active'); });
   var evaluation=document.getElementById(id);
   evaluation.classList.add('active');
+  renderLogoSlots(evaluation);
   evaluation.dataset.evaluationRound = String((_selComp && _selComp.currentRound) || '');
   if(window.KCLEvaluationNavigation)KCLEvaluationNavigation.install(evaluation);
   if(window.KCLMobileScoreFlow)KCLMobileScoreFlow.install(evaluation);
@@ -5336,8 +5338,9 @@ function compLogoHtml(code, className) {
   if (!src) return '';
   return '<img class="' + (className || 'comp-logo') + ' logo-' + escHtml(String(code).toUpperCase()) + '" src="' + src + '" alt="' + escHtml(code) + ' logo">';
 }
-function renderLogoSlots() {
-  document.querySelectorAll('[data-comp-logo]').forEach(function(el) {
+function renderLogoSlots(root) {
+  (root || document).querySelectorAll('[data-comp-logo]').forEach(function(el) {
+    if(el.firstElementChild)return;
     var code = String(el.getAttribute('data-comp-logo') || '').toUpperCase();
     var cls = el.getAttribute('data-logo-class') || 'hero-logo';
     el.innerHTML = compLogoHtml(code, cls);
@@ -5873,6 +5876,8 @@ function doLogout() {
   if (token) google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(){}).logoutSession({judgeToken:token});
   stopRegistryLiveSync_();
   _judge = {}; _configs = []; _selComp = null;
+  document.getElementById('comp-list').replaceChildren();
+  updateAssignedCompetitionCopy_();
   _participantAssignments = {}; _registryLiveRevisionByCode = {};
   document.getElementById('inp-name').value = '';
   document.getElementById('inp-phone').value = '';
@@ -6697,6 +6702,8 @@ function loadTeamPanel() {
 // 대회 선택
 // ══════════════════════════════════════════
 function loadSelectPanel() {
+  if(!_judge.judgeToken)return;
+  var generation=_sessionRestoreGeneration;
   document.getElementById('sel-sub').innerHTML =
     judgeIdentityHtml(_judge.role, 'badge-' + _judge.role);
   updateSelectReviewButton_();
@@ -6704,13 +6711,13 @@ function loadSelectPanel() {
   showOverlay();
   google.script.run
     .withSuccessHandler(function(res) {
+      if(generation!==_sessionRestoreGeneration||!_judge.judgeToken)return;
       hideOverlay();
       if (!res.success) { toast(res.message, true); return; }
       _configs = res.configs;
-      renderCompList();
       showPanel('pSelect');
     })
-    .withFailureHandler(function(err){ hideOverlay(); toast('설정을 불러오지 못했습니다: ' + ((err && err.message) || err || ''), true); })
+    .withFailureHandler(function(err){ if(generation!==_sessionRestoreGeneration)return;hideOverlay(); toast('설정을 불러오지 못했습니다: ' + ((err && err.message) || err || ''), true); })
     .getConfig();
 }
 
@@ -6730,6 +6737,7 @@ function renderCompList() {
     wrap.innerHTML = scoped
       ? '<p class="kcl-context-note">선택한 대회가 아직 열리지 않았거나 이 계정에 심사 권한이 없습니다.</p>'
       : '<p class="kcl-context-note">평가할 수 있는 대회가 없습니다. 담당 팀장에게 대회 배정을 확인해주세요.</p>';
+    updateAssignedCompetitionCopy_();
     updateSelectReviewButton_();
     return;
   }
@@ -6781,6 +6789,11 @@ function renderCompList() {
       bindKcrMode('review', goReview);
       bindKcrMode('cal-station', function(){ goCalibration('station'); });
       bindKcrMode('cal-result', goCalibrationResults);
+      var examLink=document.createElement('a');
+      examLink.className='kcl-inline-link assigned-kcr-exam';
+      examLink.href='/kcr-class/?view=exam';examLink.textContent='KCR 이론시험 응시';
+      examLink.addEventListener('click',function(event){event.stopPropagation();});
+      div.appendChild(examLink);
     }
     wrap.appendChild(div);
   });
@@ -6800,6 +6813,27 @@ function renderCompList() {
 function updateAssignedCardLabels_(){
   document.querySelectorAll('#comp-list .assigned-comp-pick').forEach(function(pick){
     pick.setAttribute('aria-pressed',String(pick.closest('.comp-card').classList.contains('active')));
+  });
+  updateAssignedCompetitionCopy_();
+}
+
+function updateAssignedCompetitionCopy_(){
+  var notice=document.getElementById('judge-comp-announcement'),code=_selComp&&_selComp.code;
+  if(code&&notice.dataset.kclCode===code)return;
+  notice.hidden=true;
+  delete notice.dataset.kclCode;
+  if(!code||!_judge.judgeToken||!window.KCLSiteCopy)return;
+  var generation=_sessionRestoreGeneration;
+  notice.dataset.kclCode=code;
+  KCLSiteCopy.read(code).then(function(copy){
+    if(!copy||generation!==_sessionRestoreGeneration||notice.dataset.kclCode!==code)return;
+    var title=document.getElementById('judge-comp-announcement-title');
+    var text=document.getElementById('judge-comp-announcement-text');
+    if(!copy.title&&!copy.description)return;
+    title.textContent=copy.title||'대회 안내';
+    text.textContent=copy.description||'';
+    text.hidden=!copy.description;
+    notice.hidden=false;
   });
 }
 
@@ -20778,7 +20812,6 @@ function bootAdminCenterEntry_() {
 }
 
 function isPaperEntryFrame_(){return window.parent!==window&&new URLSearchParams(window.location.search).get('paperEntry')==='1';}
-renderLogoSlots();
 setupCompetitionEntry_();
 if(window.KCLRolePreviewFrame){
   KCLRolePreviewFrame.listen();

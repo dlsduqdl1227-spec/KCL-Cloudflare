@@ -9,6 +9,7 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
   const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle,siteAppearance:appearanceGet(api.env),pagesHeaders:true});
   const out='tmp/stage333-qa';fs.mkdirSync(out,{recursive:true});
   try{
+    await api.rpc('updateCompetitionAdminSettings',{code:'KCR',isActive:true,currentRound:'예선'},api.actor);
     const page=await qa.page(390,844,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     await page.goto(qa.origin+'/admin/');
     assert.equal(await page.locator('#admin-site-appearance').isVisible(),false);
@@ -50,21 +51,33 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
     await page.locator('#site-copy-save').tap();
     await page.waitForFunction(()=>document.getElementById('site-appearance-status').textContent.includes('안내 문구를 저장했습니다'));
     const pub=await qa.page(320,568,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
-    await pub.goto(await page.locator('#site-copy-preview').getAttribute('href'));
+    const previewUrl=new URL(await page.locator('#site-copy-preview').getAttribute('href'));
+    assert.equal(previewUrl.pathname,'/assessment/');
+    assert.equal(previewUrl.searchParams.get('competition'),'KCR');
+    assert.equal(previewUrl.searchParams.get('workspace'),'judge');
+    await pub.goto(previewUrl.href);
+    assert.equal(await pub.locator('#pLogin').isVisible(),true);
+    assert.equal(await pub.locator('#judge-comp-announcement').isVisible(),false);
+    assert.doesNotMatch(await pub.locator('#pLogin').innerText(),/KCR/);
+    await pub.evaluate(token=>localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:token})),api.actor.judgeToken);
+    await pub.reload();
     await pub.getByRole('heading',{name:'KCR 심사 안내'}).waitFor();
-    assert.equal(await pub.locator('#portal-description').textContent(),'이용하실 심사 메뉴를 선택해주세요.');
-    assert.equal(await pub.locator('#portal-judge').getAttribute('href'),'/assessment/?competition=KCR&workspace=judge');
-    assert.equal(await pub.locator('#portal-class').isVisible(),true);
+    assert.equal(await pub.locator('#judge-comp-announcement-text').textContent(),'이용하실 심사 메뉴를 선택해주세요.');
+    assert.equal(await pub.locator('#comp-list [data-kcl-code=KCR] .assigned-kcr-exam').isVisible(),true);
     assert.equal((await inspectPage(pub)).pageOverflow,false);
     await pub.goto(qa.origin+'/');
-    assert.equal(await pub.locator('.home-competitions a:visible').count(),6);
-    assert.equal(await pub.getByRole('heading',{level:1}).textContent(),'대회를 선택하세요');
+    assert.equal(await pub.locator('.home-role-nav a:visible').count(),3);
+    assert.equal(await pub.getByRole('heading',{level:1}).textContent(),'이용 메뉴');
     await page.locator('#site-copy-title').fill('');
     await page.locator('#site-copy-description').fill('');
     await page.locator('#site-copy-save').tap();
     await page.waitForFunction(()=>document.getElementById('site-appearance-status').textContent.includes('안내 문구를 저장했습니다'));
-    await pub.goto(await page.locator('#site-copy-preview').getAttribute('href'));
-    await pub.getByRole('heading',{name:'코리아 커피 로스팅'}).waitFor();
+    await Promise.all([
+      pub.waitForResponse(response=>response.url().includes('/api/site-copy?target=KCR')),
+      pub.goto(await page.locator('#site-copy-preview').getAttribute('href'))
+    ]);
+    await pub.locator('#pSelect.active #comp-list [data-kcl-code=KCR]').waitFor();
+    assert.equal(await pub.locator('#judge-comp-announcement').isVisible(),false);
     assert.deepEqual(page.qaErrors,[]);assert.deepEqual(pub.qaErrors,[]);
     assert.deepEqual(page.qaMissing,[]);assert.deepEqual(pub.qaMissing,[]);
   }finally{await qa.close();api.close();}

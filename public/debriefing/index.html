@@ -653,7 +653,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 <script src="/assets/debrief-summary.js?v=314"></script>
 <script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <script src="/assets/kcl-phone.js?v=328"></script>
-<script src="/assets/competition-catalog.js?v=327"></script>
+<script src="/assets/competition-catalog.js?v=338"></script>
 <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
 <script defer src="/assets/kcl-ui.js?v=331"></script>
 <link rel="stylesheet" href="/assets/touch-controls.css?v=252">
@@ -661,7 +661,7 @@ html,body{min-height:100%!important;overflow-y:auto!important;overscroll-behavio
 <link rel="stylesheet" href="/assets/kcl-refinement.css?v=327">
 <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
 <script defer src="/assets/kcl-page-motion.js?v=331"></script>
-<link rel="stylesheet" href="/assets/competition-portal.css?v=335">
+<link rel="stylesheet" href="/assets/competition-portal.css?v=338">
 <link rel="stylesheet" href="/assets/debrief-layout.css?v=306">
 <link rel="stylesheet" href="/assets/competition-screen.css?v=328">
 </head>
@@ -776,7 +776,7 @@ function goBackContext_() {
   if(scoped){
     clearDebriefSession_();
     if(window.KCLPageMotion)window.KCLPageMotion.begin();
-    window.location.href=KCLCompetitions.hub(scoped.code);
+    window.location.href='/debriefing/';
     return false;
   }
   goRootHome_();
@@ -969,8 +969,8 @@ function initializeDebriefPage_() {
     var comp=publicDebriefCompetition_();
     if(comp){
       var context=document.getElementById('debrief-entry-context');
-      context.href=KCLCompetitions.hub(comp.code);context.dataset.kclCode=comp.code;
-      context.textContent=comp.code+' · '+comp.label;context.hidden=false;
+      context.href='/debriefing/';
+      context.textContent='대회 변경';context.hidden=false;
     }
     loadDebriefConfig_(false);
     return;

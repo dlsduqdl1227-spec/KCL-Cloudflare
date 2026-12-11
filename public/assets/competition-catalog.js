@@ -13,12 +13,9 @@
     var key=String(code||'').trim().toUpperCase();
     return catalog.find(function(c){return c.code===key;})||null;
   }
-  function hub(code){
-    var c=get(code);return c?'/competition/?comp='+c.code:'/';
-  }
   function entry(code,mode) {
     var c=get(code);
     return c?'/assessment/?competition='+c.code+'&workspace='+(mode==='team'?'team':'judge'):'/assessment/';
   }
-  window.KCLCompetitions=Object.freeze({all:catalog,get:get,hub:hub,entry:entry});
+  window.KCLCompetitions=Object.freeze({all:catalog,get:get,entry:entry});
 })();
