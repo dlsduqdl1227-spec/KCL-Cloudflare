@@ -98,7 +98,7 @@
     statusAt(status);get('account-manage').hidden=false;
     get('account-current').textContent=own.name+' · '+(own.email||'이메일 아이디 미등록');
     get('account-enroll-link').hidden=own.enrolled||own.cutover;
-    let state='pending',page=0,rows=[],serial=0,resetTarget=null,selected=new Map(),allSelected=false,approving=false;
+    let state='pending',page=0,rows=[],serial=0,resetTarget=null,selected=new Map(),allSelected=false,selectingAll=false,approving=false;
     const list=get('account-list'),listStatus=get('account-list-status'),all=get('account-select-all'),approve=get('account-approve');
     const identity=get('account-identity-confirm'),reject=get('account-reject');
     const prev=get('account-prev'),next=get('account-next'),selection=get('account-selection');
@@ -111,8 +111,8 @@
       return element;
     }
     function refreshSelection(){
-      all.disabled=(!rows.length&&!selected.size)||approving;all.checked=allSelected;
-      all.indeterminate=!allSelected&&selected.size>0;
+      all.disabled=(!rows.length&&!selected.size)||approving;all.checked=allSelected||selectingAll;
+      all.indeterminate=!all.checked&&selected.size>0;
       identity.disabled=approving||!selected.size||[...selected.values()].some(value=>!value);
       approve.disabled=identity.disabled||!identity.checked;
       reject.disabled=approving||!selected.size||allSelected;
@@ -187,7 +187,7 @@
     });
     all.onchange=async()=>{
       if(!all.checked){selected.clear();allSelected=false;identity.checked=false;refreshSelection();return;}
-      approving=true;identity.checked=false;refreshSelection();
+      approving=true;selectingAll=true;identity.checked=false;refreshSelection();
       try{
         const result=await rpc('getOperatorAccountRequests',{state:'pending',all:true},actor);
         selected=new Map(result.rows.filter(row=>row.canApprove).map(row=>[row.id,true]));
@@ -195,7 +195,7 @@
         const excluded=result.rows.length-selected.size;
         statusAt(listStatus,allSelected?'명단과 일치하는 '+selected.size+'건을 선택했습니다.'+(excluded?' 확인이 필요한 '+excluded+'건은 제외했습니다.':''):'지금 승인 가능한 신청이 없습니다.');
       }catch(error){statusAt(listStatus,error.message,true);}
-      finally{approving=false;refreshSelection();}
+      finally{selectingAll=false;approving=false;refreshSelection();}
     };
     identity.onchange=refreshSelection;
     async function handleRequests(rejecting){

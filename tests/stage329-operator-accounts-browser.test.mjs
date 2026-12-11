@@ -101,6 +101,11 @@ test('mobile and desktop email accounts: one signup form, identity-confirmed app
     await admin.locator('#account-approve').click();
     await admin.locator('#account-list-status').getByText('1건을 승인했습니다.',{exact:true}).waitFor();
     assert.equal(await admin.locator('#account-next').isEnabled(),true,'more than one page is still pending');
+    await admin.route('**/api/rpc',async route=>{
+      const body=route.request().postDataJSON();
+      if(body?.action==='getOperatorAccountRequests'&&body.args?.[0]?.all)await new Promise(resolve=>setTimeout(resolve,350));
+      await route.continue();
+    });
     await admin.locator('#account-select-all').check();
     await admin.getByText('전체 페이지에서 승인 가능한 신청 26건',{exact:true}).waitFor();
     await admin.locator('#account-identity-confirm').check();

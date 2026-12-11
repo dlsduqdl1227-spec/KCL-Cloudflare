@@ -27,8 +27,6 @@ try{
    await page.goto(qa.origin+'/assessment/?admin=1');
   }else {
    await login(page,name,phone);
-   await page.waitForURL(url=>url.pathname==='/account/');
-   await page.getByRole('link',{name:'돌아가기',exact:true}).click();
   }
   if(mode==='admin')await selectOperationsCompetition(page,'KCAC');
   else await page.locator('#pTeam.active #team-comp-list .admin-comp-card').waitFor();
