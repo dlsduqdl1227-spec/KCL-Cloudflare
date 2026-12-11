@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import {createRpcFixture} from './helpers/rpc-fixture.mjs';
+import {createBrowserFixture,inspectPage} from './helpers/browser-fixture.mjs';
+import {solidPng,appearanceGet} from './helpers/site-appearance-fixture.mjs';
+
+test('admin overview, icon upload/restore and public copy work on a touch screen',async()=>{
+  const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle,siteAppearance:appearanceGet(api.env),pagesHeaders:true});
+  const out='tmp/stage333-qa';fs.mkdirSync(out,{recursive:true});
+  try{
+    const page=await qa.page(390,844,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    await page.goto(qa.origin+'/admin/');
+    assert.equal(await page.locator('#admin-site-appearance').isVisible(),false);
+    await page.evaluate(actor=>{saveActor(actor);},api.actor);
+    await page.reload();
+    await page.locator('#adminMain:not(.hidden)').waitFor();
+    assert.deepEqual(await page.locator('#adminMain h2').allTextContents(),['대회 운영','계정·보안','사이트 설정']);
+    await page.locator('#admin-overview-competition').selectOption('IKRC');
+    assert.equal(await page.locator('#admin-overview-registry').getAttribute('href'),'/registry/?comp=IKRC');
+    assert.equal(await page.locator('#admin-overview-operations').getAttribute('href'),'/assessment/?admin=1&competition=IKRC');
+    assert.equal(await page.locator('#admin-overview-debrief').getAttribute('href'),'/debriefing/?from=admin&preview=1&comp=IKRC');
+    for(const width of [320,390,1440]){
+      await page.setViewportSize({width,height:900});
+      assert.equal((await inspectPage(page)).pageOverflow,false);
+      if(width!==320)await page.screenshot({path:out+'/dashboard-'+width+'.png'});
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.locator('#admin-site-appearance summary').tap();
+    await page.waitForFunction(()=>!document.getElementById('site-icon-file').disabled);
+    assert.equal(await page.locator('#site-copy-form').isVisible(),true);
+    assert.equal(await page.locator('#site-icon-remove').isDisabled(),true);
+    await page.locator('#site-icon-file').setInputFiles({name:'qa-icon.png',mimeType:'image/png',buffer:solidPng()});
+    await page.waitForFunction(()=>!document.getElementById('site-icon-save').disabled);
+    await page.waitForFunction(()=>document.getElementById('site-icon-preview').src.startsWith('data:image/png;'));
+    await page.locator('#site-icon-save').tap();
+    await page.waitForFunction(()=>document.getElementById('site-icon-mode').textContent==='사용자 지정 아이콘');
+    assert.equal((await page.request.get(qa.origin+'/api/site-icon')).headers()['content-type'],'image/png');
+    assert.match(await page.locator('link[rel=icon]').getAttribute('href'),/\/api\/site-icon\?v=/);
+    await page.locator('#site-icon-remove').tap();
+    await page.waitForFunction(()=>document.getElementById('site-icon-mode').textContent==='기본 KCL 아이콘');
+    assert.equal((await page.request.get(qa.origin+'/api/site-icon',{maxRedirects:0})).status(),302);
+    await page.locator('#site-copy-target').selectOption('KCR');
+    await page.waitForFunction(()=>!document.getElementById('site-copy-title').disabled&&document.getElementById('site-copy-title').placeholder==='코리아 커피 로스팅');
+    await page.locator('#site-copy-title').fill('KCR 심사 안내');
+    await page.locator('#site-copy-description').fill('이용하실 심사 메뉴를 선택해주세요.');
+    await page.locator('#site-copy-save').tap();
+    await page.waitForFunction(()=>document.getElementById('site-appearance-status').textContent.includes('안내 문구를 저장했습니다'));
+    const pub=await qa.page(320,568,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+    await pub.goto(await page.locator('#site-copy-preview').getAttribute('href'));
+    await pub.getByRole('heading',{name:'KCR 심사 안내'}).waitFor();
+    assert.equal(await pub.locator('#portal-description').textContent(),'이용하실 심사 메뉴를 선택해주세요.');
+    assert.equal(await pub.locator('#portal-judge').getAttribute('href'),'/assessment/?competition=KCR&workspace=judge');
+    assert.equal(await pub.locator('#portal-class').isVisible(),true);
+    assert.equal((await inspectPage(pub)).pageOverflow,false);
+    await pub.goto(qa.origin+'/');
+    assert.equal(await pub.locator('.home-competitions a:visible').count(),6);
+    assert.equal(await pub.getByRole('heading',{level:1}).textContent(),'대회를 선택하세요');
+    await page.locator('#site-copy-title').fill('');
+    await page.locator('#site-copy-description').fill('');
+    await page.locator('#site-copy-save').tap();
+    await page.waitForFunction(()=>document.getElementById('site-appearance-status').textContent.includes('안내 문구를 저장했습니다'));
+    await pub.goto(await page.locator('#site-copy-preview').getAttribute('href'));
+    await pub.getByRole('heading',{name:'코리아 커피 로스팅'}).waitFor();
+    assert.deepEqual(page.qaErrors,[]);assert.deepEqual(pub.qaErrors,[]);
+    assert.deepEqual(page.qaMissing,[]);assert.deepEqual(pub.qaMissing,[]);
+  }finally{await qa.close();api.close();}
+});

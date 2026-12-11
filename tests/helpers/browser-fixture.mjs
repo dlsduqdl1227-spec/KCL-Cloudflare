@@ -34,6 +34,14 @@ export async function createBrowserFixture(options = {}) {
   }
   const server = http.createServer(async (req, res) => {
     const pathname = decodeURIComponent(new URL(req.url, 'http://local.test').pathname);
+    if(req.method==='GET'&&(pathname==='/api/site-copy'||pathname==='/api/site-icon')){
+      const defaults=()=>pathname==='/api/site-icon'?new Response(null,{status:302,headers:{Location:'/assets/kcl-tab-icon.svg'}})
+        :new Response('{}',{headers:{'Content-Type':'application/json'}});
+      const response=options.siteAppearance?await options.siteAppearance(new Request('http://'+req.headers.host+req.url,{headers:req.headers})):defaults();
+      res.writeHead(response.status,Object.fromEntries(response.headers));
+      res.end(Buffer.from(await response.arrayBuffer()));
+      return;
+    }
     if (pathname.startsWith('/api/')) {
       if (options.apiHandler) {
         try {

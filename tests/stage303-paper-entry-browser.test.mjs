@@ -49,7 +49,12 @@ try{
  await replacement.evaluate(()=>{document.getElementById('kbc-end-time').value='09분00초';updateKbcTimeStatus_();kbcSubmit();});assert.equal((await(await replaced).json()).success,true);
  const after=api.db.prepare('SELECT * FROM scores WHERE id=?').get(before.id);assert.match(after.payload_json,/팀장 대체 최종 기록/);assert.ok(!after.payload_json.includes('심사위원 1 독립 기록'));assert.equal(after.judge_name,before.judge_name);
  const preview=await api.rpc('getAdminDebriefPreview','KBC','1','결선',api.actor);assert.ok(!JSON.stringify(preview).includes('paperEntryAudit'));assert.ok(!JSON.stringify(preview).includes(api.leads.KBC.name));assert.ok(!JSON.stringify(preview).includes('submittedAt'));
- await page.locator('#paper-close').click();await page.locator('#team-comp-list [data-act=debrief-preview]').click();await page.waitForURL('**/debriefing/**');
+ await page.locator('#paper-close').click();
+ // Wait for the intended top-level preview, not a navigation signal from a hidden paper-entry iframe.
+ await Promise.all([
+   page.waitForURL('**/debriefing/**',{waitUntil:'domcontentloaded'}),
+   page.locator('#team-comp-list [data-act=debrief-preview]').click({noWaitAfter:true})
+ ]);
  await page.waitForFunction(()=>_adminPreviewActor&&_adminPreviewOptionsCode==='KBC');assert.deepEqual(await page.locator('#sel-comp option').evaluateAll(options=>options.map(o=>o.value).filter(Boolean)),['KBC']);
  await api.rpc('setTeamLeadPreviewPolicy',{enabled:false},api.actor);
  await page.reload();await page.waitForFunction(()=>!document.getElementById('admin-preview-box').classList.contains('active'));assert.equal(await page.evaluate(()=>_adminPreviewActor),null);

@@ -3,6 +3,7 @@ import {KCR_CLASS_ACTIONS,runKcrClassAction} from '../../lib/kcr-class.mjs';
 import {smsSettings,normalizeSmsNumber,SMS_DIAGNOSTIC_MESSAGES,submitSolapiMessage,inspectSolapiConnection} from '../../lib/solapi.mjs';
 import {auditOperatorAccess,changeOperatorIpBlock,operatorIpBlocked,readOperatorSecurity} from '../../lib/operator-security.mjs';
 import {OPERATOR_ACCOUNT_ONLY,OPERATOR_ACCOUNT_TABLE,OPERATOR_ACCOUNT_ACTIONS,accountSessionRecord,linkedOperatorAccount,operatorAccountOnly,runOperatorAccountAction} from '../../lib/operator-accounts.mjs';
+import {siteCopyScope,siteIconSettings,readSiteCopy,changeSiteIcon,changeSiteCopy} from '../../lib/site-appearance.mjs';
 
 const COMPETITION_CODES = ['KBC', 'KTCC', 'MOC', 'MOB', 'KCR', 'IKRC', 'KCAC'];
 const COMPETITION_NAMES = {
@@ -627,8 +628,7 @@ async function dispatch(action, args, env, request) {
       limit:async(key,count,seconds)=>(await authRateLimit_(env,key,count,seconds)).ok,
       getActor:arg=>getActor(env,arg),hydrate:(name,phone)=>hydrateActorFromOperators_(env,{name,phone}),
       isAdmin:hasAdmin,isTeam:hasTeamLead,isAdminRow:operatorIsAdminRow_,
-      isSystem:actor=>!!env.KCL_ADMIN_NAME&&!!env.KCL_ADMIN_PHONE&&
-        operatorIdentityKey_(actor.name,actor.phone)===operatorIdentityKey_(env.KCL_ADMIN_NAME,env.KCL_ADMIN_PHONE),
+      isSystem:actor=>isSiteSystemAdmin_(env,actor),
       operatorType:row=>normalizeAccountType_(row.account_type,row.role),normalizePhone:normalizeSmsNumber,
       legacyCodeKey:LOGIN_SECURITY_SETTING_KEY,smsReady:provider.ready,
       proofSecret:mfaMaster_(env)||provider.secret,
@@ -774,6 +774,9 @@ async function dispatch(action, args, env, request) {
     getRegistryLiveState: () => getRegistryLiveState(env, args[0], args[1], args[2]),
     getSystemStatus: () => getSystemStatus(env, args[0]),
     getSmsDiagnostics: () => getSmsDiagnostics_(env, args[0]),
+    getSiteAppearance: () => getSiteAppearance_(env,args[0],args[1]),
+    saveSiteIcon: () => saveSiteAppearance_(env,'icon',args[0],args[1]),
+    saveSiteCopy: () => saveSiteAppearance_(env,'copy',args[0],args[1]),
     generateCuppingComment: () => generateCuppingComment(args[0]),
     generateKbcComment: () => generateKbcComment(args[0]),
     generateKcacComment: () => generateKcacComment(args[0]),
@@ -9492,6 +9495,27 @@ async function getRegistryLiveState(env, competitionCode, actorArg, knownRevisio
   const assignments = await getParticipantAssignments(env, code, actor);
   if (!assignments || !assignments.success) return Object.assign(response, assignments || {});
   return Object.assign(response, assignments, { actor, revision, participantChanged:true });
+}
+
+function isSiteSystemAdmin_(env,actor){
+  return !!actor&&!!env.KCL_ADMIN_NAME&&!!env.KCL_ADMIN_PHONE&&
+    operatorIdentityKey_(actor.name,actor.phone)===operatorIdentityKey_(env.KCL_ADMIN_NAME,env.KCL_ADMIN_PHONE);
+}
+async function getSiteAppearance_(env,input,actorArg){
+  const actor=await getActor(env,actorArg);
+  if(!hasAdmin(actor)||actor._paperEntry)return {success:false,message:'전체 관리자 권한이 필요합니다.'};
+  const scope=siteCopyScope(input?.target)||'home',canEditCopy=isSiteSystemAdmin_(env,actor);
+  const [icon,copy]=await Promise.all([siteIconSettings(env.DB),canEditCopy?readSiteCopy(env.DB,scope):null]);
+  return {success:true,icon,copy,canEditCopy};
+}
+async function saveSiteAppearance_(env,kind,input,actorArg){
+  const actor=await getActor(env,actorArg);
+  if(!hasAdmin(actor)||actor._paperEntry)return {success:false,message:'전체 관리자 권한이 필요합니다.'};
+  if(kind==='copy'&&!isSiteSystemAdmin_(env,actor))return {success:false,message:'안내 문구는 시스템 관리자만 수정할 수 있습니다.'};
+  const name=safeStr(actor.name);
+  const result=await (kind==='copy'?changeSiteCopy:changeSiteIcon)(env.DB,input,name);
+  if(result.success)await logSecurityEvent_(env,kind==='copy'?'SITE_COPY_CHANGED':'SITE_ICON_CHANGED',name,kind==='copy'?siteCopyScope(input.target):'favicon','SUCCESS',kind==='copy'?'공개 안내 문구 변경':input.remove?'사용자 지정 아이콘 삭제':'탭 아이콘 변경');
+  return result;
 }
 
 async function getSystemStatus(env, actorArg) {

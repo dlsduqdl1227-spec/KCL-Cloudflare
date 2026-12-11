@@ -34,6 +34,7 @@
   .home-portal-footer nav a:hover{text-decoration:underline}
   .kcl-portal-layout{width:min(760px,calc(100% - clamp(28px,8vw,80px)));margin-inline:auto;padding-block:clamp(24px,6vw,64px) 38px}
   .kcl-portal-heading{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+  .kcl-portal-heading>div:last-child{min-width:0}
   .kcl-portal-emblem{width:72px;height:72px;flex:none;border-radius:17px}
   .kcl-portal-emblem img{width:56px;height:56px;object-fit:contain;transform:scale(1.28)}
   .kcl-portal-heading h1{font-size:clamp(24px,4vw,37px);margin-bottom:3px}
@@ -83,10 +84,11 @@
     .home-intro h1{margin-bottom:5px}
     .home-intro .kcl-lede{font-size:14px}
     .home-portal-footer{margin-top:12px}
+    .kcl-portal-actions{grid-template-columns:minmax(0,1fr);gap:8px}
+    .kcl-portal-action{min-height:72px;padding:12px 14px;border-radius:13px}
+    .kcl-portal-action small{font-size:14px}
   }
   @media(max-width:480px){
-    .kcl-portal-actions{grid-template-columns:1fr;gap:8px}
-    .kcl-portal-action{min-height:72px;padding:12px 14px}
     .kcl-portal-emblem{width:56px;height:56px;border-radius:13px}
     .kcl-portal-emblem img{width:44px;height:44px}
     .kcl-portal-heading{gap:12px}

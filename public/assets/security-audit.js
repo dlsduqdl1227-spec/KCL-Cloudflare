@@ -17,7 +17,8 @@
     OPERATOR_SIGNUP_REQUESTED:'운영 계정 가입 요청',OPERATOR_SIGNUP_APPROVED:'운영 계정 가입 승인',
     OPERATOR_ACCOUNT_ENROLLED:'기존 운영 계정 전환',OPERATOR_PASSWORD_RECOVERED:'문자로 비밀번호 변경',
     OPERATOR_PASSWORD_CHANGED:'비밀번호 변경',OPERATOR_PASSWORD_RESET_BY_SYSTEM:'시스템 관리자 비밀번호 재설정',
-    OPERATOR_PASSWORD_ONLY_ACTIVATED:'이메일 로그인 전환'
+    OPERATOR_PASSWORD_ONLY_ACTIVATED:'이메일 로그인 전환',
+    SITE_ICON_CHANGED:'탭 아이콘 변경·복원',SITE_COPY_CHANGED:'공개 안내 문구 변경'
   };
   const number=new Intl.NumberFormat('ko-KR');
   const date=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
