@@ -19,6 +19,7 @@
   const preview=by('site-icon-preview'),mode=by('site-icon-mode'),file=by('site-icon-file');
   const save=by('site-icon-save'),remove=by('site-icon-remove'),form=by('site-copy-form');
   const title=by('site-copy-title'),description=by('site-copy-description'),copySave=by('site-copy-save');
+  const descriptionLabel=by('site-copy-description-label');
   const pageLink=by('site-copy-preview'),feedback=by('site-appearance-status');
   const pngPrefix='data:image/png;base64,';
   let icon=null,copy=null,candidate='',activeScope='home',busy=false;
@@ -29,7 +30,8 @@
     save.disabled=busy||!icon||!candidate;
     remove.disabled=busy||!icon?.custom;
     scope.disabled=busy;
-    title.disabled=description.disabled=copySave.disabled=busy||!copy;
+    title.disabled=copySave.disabled=busy||!copy;
+    description.disabled=busy||!copy||activeScope==='home';
   }
   function showIcon(){
     if(!icon)return;
@@ -42,8 +44,9 @@
     title.value=copy.title;
     description.value=copy.description;
     const competition=KCLCompetitions.get(activeScope);
-    title.placeholder=competition?.label||'커피 경연의 평가와 피드백';
-    description.placeholder=competition?'선택한 대회에 표시할 안내':'바리스타·브루잉·커핑·로스팅 대회의 공식 평가를 진행하고, 공개된 결과와 심사평을 확인하는 곳입니다.';
+    descriptionLabel.hidden=description.hidden=!competition;
+    title.placeholder=competition?.label||'코리아커피리그 평가시스템';
+    description.placeholder='선택한 대회에 표시할 안내';
     const href=new URL(competition?KCLCompetitions.entry(competition.code,'judge'):'/',location.origin);
     if(copy.revision)href.searchParams.set('appearance',copy.revision);
     pageLink.href=href.href;
@@ -120,7 +123,7 @@
     event.preventDefault();
     if(!copy)return;
     run(async()=>{
-      const result=await rpc('saveSiteCopy',{target:activeScope,title:title.value,description:description.value,revision:copy.revision});
+      const result=await rpc('saveSiteCopy',{target:activeScope,title:title.value,description:activeScope==='home'?copy.description:description.value,revision:copy.revision});
       copy=result.copy;showCopy();
       // A unique preview URL also refreshes after restoring both default fields.
       const href=new URL(pageLink.href);href.searchParams.set('appearance',copy.revision||crypto.randomUUID());pageLink.href=href.href;

@@ -8,14 +8,13 @@
     return fetch(url,{credentials:'omit'}).then(response=>response.ok?response.json():null).catch(()=>null);
   }
   window.KCLSiteCopy=Object.freeze({read});
-  const title=document.getElementById('home-title'),description=document.getElementById('home-description');
-  if(!title||!description)return;
-  const defaultTitle=title.textContent,defaultDescription=description.textContent;
+  const title=document.getElementById('home-title');
+  if(!title)return;
+  const defaultTitle=title.textContent;
   function refresh(){
     read('home').then(copy=>{
       if(!copy)return;
       title.textContent=typeof copy.title==='string'&&copy.title?copy.title:defaultTitle;
-      description.textContent=typeof copy.description==='string'&&copy.description?copy.description:defaultDescription;
     }); // The built-in menu remains usable if this optional read fails.
   }
   refresh();

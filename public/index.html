@@ -3,56 +3,36 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>코리아커피리그 · 공식 평가와 디브리핑</title>
+  <title>코리아커피리그 평가시스템</title>
   <link rel="icon" href="/api/site-icon" sizes="any">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="/kcl.webmanifest">
   <meta name="apple-mobile-web-app-title" content="KCL 심사">
-  <meta name="description" content="코리아커피리그 공식 평가·운영·선수 디브리핑 웹앱입니다. 대회별 심사와 평가 결과를 확인하세요.">
+  <meta name="description" content="코리아커피리그 평가시스템">
   <meta name="theme-color" content="#f5f5f7">
   <link rel="stylesheet" href="/assets/kcl-ui.css?v=213">
   <link rel="stylesheet" href="/assets/kcl-shell.css?v=331">
-  <link rel="stylesheet" href="/assets/kcl-welcome.css?v=342">
+  <link rel="stylesheet" href="/assets/kcl-welcome.css?v=343">
   <link rel="stylesheet" href="/assets/home-intro.css?v=331">
   <script src="/assets/home-intro.js?v=331"></script>
   <script defer src="/assets/kcl-page-motion.js?v=331"></script>
   <script defer src="/assets/kcl-ui.js?v=331"></script>
-  <script defer src="/assets/site-copy.js?v=338"></script>
+  <script defer src="/assets/site-copy.js?v=343"></script>
 </head>
 <body class="kcl-home kcl-shell-page" data-kcl-page="home">
   <div id="kcl-home-splash" hidden aria-hidden="true">
     <img id="kcl-home-splash-logo" src="/assets/logos/kcl.svg" width="651" height="394" alt="" fetchpriority="high" decoding="async">
   </div>
   <header class="kcl-site-header"><div class="kcl-site-inner">
-    <a class="kcl-site-brand" href="/"><span class="kcl-site-mark" aria-hidden="true">KCL</span>코리아커피리그</a>
+    <span class="home-brand-mark" aria-hidden="true"><img src="/assets/logos/kcl.svg" width="651" height="394" alt="" decoding="async"></span>
+    <h1 id="home-title">코리아커피리그 평가시스템</h1>
   </div></header>
   <main class="home-shell">
-    <header class="home-intro home-welcome">
-      <div class="home-welcome-copy">
-        <p class="home-eyebrow">공식 대회 플랫폼</p>
-        <h1 id="home-title">커피 경연의 평가와 피드백</h1>
-        <p class="kcl-lede" id="home-description">바리스타·브루잉·커핑·로스팅 대회의 공식 평가를 진행하고, 공개된 결과와 심사평을 확인하는 곳입니다.</p>
-      </div>
-      <div class="home-welcome-brand" aria-hidden="true">
-        <img src="/assets/logos/kcl.svg" width="651" height="394" alt="" decoding="async">
-      </div>
-    </header>
-    <section class="home-access" aria-labelledby="home-access-title">
-      <h2 id="home-access-title">역할별 이용 안내</h2>
-      <nav class="home-role-nav" aria-labelledby="home-access-title">
-        <a href="/assessment/?workspace=judge" class="home-role-card"><span class="home-role-copy"><span class="home-role-kicker">심사위원·팀장</span><strong>대회 평가</strong><small>로그인 후 배정된 대회에서 평가합니다.</small></span><span class="home-role-arrow" aria-hidden="true">→</span></a>
-        <a href="/debriefing/" class="home-role-card"><span class="home-role-copy"><span class="home-role-kicker">선수·참가팀</span><strong>선수 디브리핑</strong><small>문자 인증 후 본인의 점수와 심사평을 봅니다.</small></span><span class="home-role-arrow" aria-hidden="true">→</span></a>
-        <a href="/admin/" class="home-admin-link"><strong>운영센터</strong><small>관리자 전용</small><span aria-hidden="true">→</span></a>
-      </nav>
-    </section>
-    <section class="home-formats" aria-labelledby="home-formats-title">
-      <h2 id="home-formats-title">대회에서는 무엇을 평가하나요?</h2>
-      <dl>
-        <div><dt>바리스타·브루잉</dt><dd>음료의 맛과 추출, 시연 과정을 평가합니다.</dd></div>
-        <div><dt>커핑</dt><dd>잔마다 다른 향미와 맛의 차이를 비교합니다.</dd></div>
-        <div><dt>로스팅</dt><dd>로스팅한 커피의 향미, 균형, 완성도를 평가합니다.</dd></div>
-      </dl>
-    </section>
+    <nav class="home-role-nav" aria-label="홈 메뉴">
+      <a href="/assessment/?workspace=judge" class="home-role-card"><strong>대회 평가</strong><span class="home-role-arrow" aria-hidden="true">→</span></a>
+      <a href="/debriefing/" class="home-role-card"><strong>선수 디브리핑</strong><span class="home-role-arrow" aria-hidden="true">→</span></a>
+      <a href="/admin/" class="home-admin-link"><strong>운영센터</strong><span aria-hidden="true">→</span></a>
+    </nav>
   </main>
 </body>
 </html>

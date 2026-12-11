@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="/assets/admin-overview.css?v=333">
 <link rel="stylesheet" href="/assets/judge-screen-preview.css?v=335">
 <script defer src="/assets/competition-catalog.js?v=338"></script>
-<script defer src="/assets/site-appearance-admin.js?v=339"></script>
+<script defer src="/assets/site-appearance-admin.js?v=343"></script>
 <script defer src="/assets/judge-screen-preview.js?v=335"></script>
 </head>
 <body class="admin-home-workspace kcl-shell-page kcl-admin-page">
@@ -108,8 +108,8 @@
             <select id="site-copy-target"><option value="home">이용 메뉴 홈</option></select>
             <label for="site-copy-title">제목</label>
             <input id="site-copy-title" maxlength="56">
-            <label for="site-copy-description">안내 문구</label>
-            <textarea id="site-copy-description" maxlength="140" rows="2"></textarea>
+            <label id="site-copy-description-label" for="site-copy-description" hidden>안내 문구</label>
+            <textarea id="site-copy-description" maxlength="140" rows="2" hidden></textarea>
             <div class="kcl-admin-tools">
               <button id="site-copy-save" type="submit">안내 문구 저장</button>
               <a id="site-copy-preview" class="kcl-inline-link" href="/" target="_blank" rel="noopener">홈 화면 보기</a>

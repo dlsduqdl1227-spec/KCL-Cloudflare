@@ -22,14 +22,14 @@ async function check(page,label,root='body'){
 try{
  const home=await qa.page();await home.goto(qa.origin+'/');
  await home.waitForFunction(()=>!document.documentElement.classList.contains('kcl-home-intro'));
- assert.equal(await home.getByRole('link',{name:'코리아커피리그',exact:true}).count(),1);
- assert.equal(await home.getByRole('heading',{level:1}).textContent(),'커피 경연의 평가와 피드백');
- assert.match(await home.locator('#home-description').textContent(),/바리스타·브루잉·커핑·로스팅/);
- assert.equal(await home.locator('.home-formats dt').count(),3);
- assert.equal(await home.locator('.home-welcome a,.home-formats a').count(),0,'introduction is informative, not a public competition menu');
- const brand=home.locator('.home-welcome-brand img');
+ const title='코리아커피리그 평가시스템',labels=['대회 평가','선수 디브리핑','운영센터'];
+ assert.deepEqual(await home.getByRole('heading').allTextContents(),[title]);
+ assert.equal(await home.locator('.kcl-site-header').innerText(),title);
+ assert.equal((await home.getByRole('main').innerText()).replace(/[→\s]+/g,''),labels.join('').replace(/\s+/g,''),'no duplicate or promotional copy in the home menu');
+ for(const label of labels)assert.equal(await home.getByRole('navigation',{name:'홈 메뉴'}).getByRole('link',{name:label,exact:true}).count(),1);
+ const brand=home.locator('.home-brand-mark img');
  assert.equal(await brand.getAttribute('src'),'/assets/logos/kcl.svg');
- assert.equal(await brand.evaluate(img=>img.complete&&img.naturalWidth>0),true,'the existing KCL logo renders in the home introduction');
+ assert.equal(await brand.evaluate(img=>img.complete&&img.naturalWidth>0),true,'the existing KCL logo renders next to the title');
  assert.equal(await home.locator('.home-coffee-art').count(),0);
  const paletteDiff=await home.evaluate(()=>{
   const sample=document.createElement('span');
@@ -37,13 +37,11 @@ try{
   const colors=[
    ['.kcl-home','backgroundColor','bg'],
    ['.kcl-site-header','backgroundColor','bar'],
-   ['.home-welcome','backgroundColor','paper'],
-   ['.home-welcome','borderTopColor','line'],
-   ['.home-welcome-brand','backgroundColor','action'],
-   ['.home-eyebrow','color','muted'],
+   ['#home-title','color','ink'],
+   ['.home-brand-mark','backgroundColor','action'],
    ['.home-role-card','backgroundColor','paper'],
    ['.home-role-arrow','backgroundColor','tint'],
-   ['.home-formats','borderTopColor','line']
+   ['.home-admin-link','borderTopColor','line']
   ];
   try {
    return colors.filter(([selector,property,token])=>{
@@ -77,7 +75,7 @@ try{
    });
    return {left,width,bottom,rows};
   });
-  assert.deepEqual(list.rows.map(row=>row.label),['대회 평가','선수 디브리핑','운영센터']);
+  assert.deepEqual(list.rows.map(row=>row.label),labels);
   list.rows.forEach((row,i)=>{
    if(i<2){
     assert.equal(row.left,list.left);
@@ -86,7 +84,8 @@ try{
    assert.ok(i===0||row.top>=list.rows[i-1].bottom,'one menu per row');
    assert.ok(row.height>=(i<2?68:44)&&row.nameSize>=(i<2?16:14)&&row.nameFits&&row.hasArrow,'readable role links at '+width);
   });
-  assert.ok(list.rows[1].bottom<=height,'judge and player entrances are visible at '+width+'×'+height);
+  assert.ok(list.bottom<=height,'all three entrances are visible at '+width+'×'+height);
+  assert.equal(await phone.locator('#home-title').evaluate(h=>h.scrollWidth<=h.clientWidth+1),true,'title does not clip at '+width);
   assert.equal((await inspectPage(phone)).pageOverflow,false);
   if(width===320||width===390)await phone.screenshot({path:out+'/home-touch-'+width+'.png'});
  }
