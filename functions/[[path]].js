@@ -6,8 +6,6 @@ const BLOCKED_EXACT = new Set([
   '/.env.production',
   '/.dev.vars',
   '/.git',
-  '/robots.txt',
-  '/sitemap.xml',
 ]);
 const BLOCKED_PREFIXES = ['/.git/', '/.svn/', '/.hg/', '/.well-known/'];
 const BLOCKED_SUFFIXES = ['/.env'];
