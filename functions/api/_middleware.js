@@ -4,6 +4,27 @@ import {reverseRequestedKbcFinalOrder} from '../../lib/kbc-final-order-20261113.
 import {verifyDeploymentCorrection} from '../../lib/deployment-correction-20261113.mjs';
 export async function onRequest(context){
   const {request,env}=context,url=new URL(request.url);
+  // Unknown API routes must be a real JSON 404, never the SPA homepage.
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+    const KNOWN_API = new Set([
+      '/api/health',
+      '/api/rpc',
+      '/api/operations',
+      '/api/deployment-readiness',
+      '/api/site-copy',
+      '/api/site-icon',
+    ]);
+    if (!KNOWN_API.has(url.pathname)) {
+      return new Response(JSON.stringify({ success: false, error: 'not_found' }), {
+        status: 404,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    }
+  }
   // A nonce-blinded commitment matches only the exact deployment-authorized plan.
   // No real participant names, nonce or credentials are published in source.
   // Ordinary RPC authentication remains unchanged; previews never write live D1.
@@ -26,5 +47,11 @@ export async function onRequest(context){
       return response;
     }
   }
-  return context.next();
+  const response = await context.next();
+  const nextResponse = new Response(response.body, response);
+  if (nextResponse.headers.get('Access-Control-Allow-Origin') === '*') {
+    nextResponse.headers.delete('Access-Control-Allow-Origin');
+  }
+  return nextResponse;
 }
+
