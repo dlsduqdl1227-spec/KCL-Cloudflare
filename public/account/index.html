@@ -29,8 +29,8 @@
     </form>
     <form id="account-confirm" hidden>
       <div class="kcl-account-field"><label for="account-code">문자로 받은 번호 6자리</label><input id="account-code" name="code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></div>
-      <div class="kcl-account-field"><label for="account-password">새 비밀번호 (15~128자)</label><input id="account-password" name="password" type="password" autocomplete="new-password" minlength="15" maxlength="128" required></div>
-      <div class="kcl-account-field"><label for="account-password-repeat">새 비밀번호 확인</label><input id="account-password-repeat" name="repeat" type="password" autocomplete="new-password" minlength="15" maxlength="128" required></div>
+      <div class="kcl-account-field"><label for="account-password">새 비밀번호 (8~128자)</label><input id="account-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
+      <div class="kcl-account-field"><label for="account-password-repeat">새 비밀번호 확인</label><input id="account-password-repeat" name="repeat" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
       <button type="submit" id="account-confirm-button">확인</button>
       <button type="button" class="kcl-account-secondary" id="account-request-again">인증 문자 다시 요청</button>
     </form>
@@ -80,7 +80,7 @@
     <p>해당 계정의 이전 로그인이 만료됩니다. 새 임시 비밀번호는 본인에게만 안전하게 전달해주세요.</p>
     <form id="account-reset-form">
       <div class="kcl-account-field"><label for="account-reset-current">내 관리자 비밀번호</label><input id="account-reset-current" name="current" type="password" autocomplete="current-password" maxlength="128" required></div>
-      <div class="kcl-account-field"><label for="account-reset-temp">임시 비밀번호 (15~128자)</label><input id="account-reset-temp" name="temp" type="password" autocomplete="new-password" minlength="15" maxlength="128" required></div>
+      <div class="kcl-account-field"><label for="account-reset-temp">임시 비밀번호 (8~128자)</label><input id="account-reset-temp" name="temp" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></div>
       <p class="kcl-account-status" id="account-reset-status" role="status"></p>
       <div class="kcl-account-actions">
         <button type="submit">임시 비밀번호 저장</button>

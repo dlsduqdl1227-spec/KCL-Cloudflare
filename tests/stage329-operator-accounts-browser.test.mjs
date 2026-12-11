@@ -14,7 +14,8 @@ test('mobile and desktop email account flows: signup, approval, migration, passw
     const msg=JSON.parse(opts.body).messages[0];sms.set(msg.to,/\[(\d{6})\]/.exec(msg.text)[1]);
     return Response.json({groupInfo:{count:{registeredSuccess:1,registeredFailed:0,total:1}}});
   };
-  const password='browser fixture password only',replacement='browser fixture replacement only',temporary='browser fixture temporary only';
+  const boundaryPassword=prefix=>prefix+crypto.randomUUID().slice(0,7);
+  const password=boundaryPassword('P'),replacement=boundaryPassword('N'),temporary=boundaryPassword('T');
   const longEmail='a-long-personal-account-identifier-for-email-login@example.test',adminEmail='qa-admin@example.test',teamEmail='qa-team@example.test';
   const phones=['01032900101','01032900102','01032900103'],teamPhone='01032900104';
   const scoreSnapshot=()=>JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all());
@@ -28,6 +29,8 @@ test('mobile and desktop email account flows: signup, approval, migration, passw
   async function verify(page,phone,pw=password){
     await page.getByRole('button',{name:'인증 문자 받기',exact:true}).click();
     await page.locator('#account-code').waitFor();
+    assert.equal(await page.locator('#account-password').getAttribute('minlength'),'8');
+    assert.equal(await page.locator('#account-password-repeat').getAttribute('minlength'),'8');
     assert.match(sms.get(phone),/^\d{6}$/);
     await page.locator('#account-code').fill(sms.get(phone));
     await page.locator('#account-password').fill(pw);
@@ -115,12 +118,15 @@ test('mobile and desktop email account flows: signup, approval, migration, passw
     await admin.locator('[data-account-tab=active]').click();
     const reset=admin.getByRole('button',{name:'심사 계정 1 비밀번호 재설정',exact:true});
     await reset.click();
+    assert.equal(await admin.locator('#account-reset-temp').getAttribute('minlength'),'8');
     await admin.locator('#account-reset-current').fill(password);
     await admin.locator('#account-reset-temp').fill(temporary);
     await admin.getByRole('button',{name:'임시 비밀번호 저장',exact:true}).click();
     await admin.locator('#account-list-status').getByText('임시 비밀번호를 설정했습니다.',{exact:false}).waitFor();
     await judge.goto(qa.origin+'/assessment/?competition=MOB&workspace=judge');
     await login(judge,longEmail,temporary);
+    await judge.locator('#kcl-login-new-password').waitFor();
+    assert.equal(await judge.locator('#kcl-login-new-password').getAttribute('minlength'),'8');
     await judge.locator('#kcl-login-new-password').fill(replacement);
     await judge.getByRole('button',{name:'비밀번호 변경 후 로그인',exact:true}).click();
     await judge.locator('#pSelect.active').waitFor();

@@ -21,7 +21,7 @@
    const form=document.createElement('form');form.setAttribute('aria-label','이메일 로그인');
    const email=field(form,'이메일 아이디',{id:'kcl-login-email',name:'username',type:'email',autocomplete:'username',required:true,maxLength:254});
    const password=field(form,'비밀번호',{id:'kcl-login-password',name:'password',type:'password',autocomplete:'current-password',required:true,maxLength:128});
-   const nextPassword=field(form,'새 비밀번호 (15자 이상)',{id:'kcl-login-new-password',name:'newPassword',type:'password',autocomplete:'new-password',minLength:15,maxLength:128,disabled:true});
+   const nextPassword=field(form,'새 비밀번호 (8~128자)',{id:'kcl-login-new-password',name:'newPassword',type:'password',autocomplete:'new-password',minLength:8,maxLength:128,disabled:true});
    nextPassword.row.hidden=true;
    const submit=document.createElement('button');submit.type='submit';submit.textContent='로그인';form.append(submit);
    const message=document.createElement('p');message.setAttribute('role','status');message.className='kcl-account-status';

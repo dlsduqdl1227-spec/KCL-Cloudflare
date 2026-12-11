@@ -12,16 +12,22 @@ test('verified account enrolment, approvals, legacy cutover, role isolation and 
     mailbox.set(message.to,/\[(\d{6})\]/.exec(message.text)?.[1]);
     return Response.json({groupInfo:{count:{registeredSuccess:1,registeredFailed:0,total:1}}});
   };
-  const pw='synthetic test password only',updated='synthetic changed password only';
+  const pw='P'+crypto.randomUUID().slice(0,7),updated='N'+crypto.randomUUID().slice(0,7);
   const adminEmail='system-329@example.test';
   const phoneA='01032900001', phoneB='01032900002', phoneC='01032900003', leadPhone='01032900004', adminPhone='01032900006';
   const emailA='judge-a@example.test', emailB='judge-b@example.test', emailC='judge-c@example.test', leadEmail='team@example.test';
   const call=async(action,...args)=>(await api.handle({action,args})).json();
   const expectFailure=async(action,...args)=>assert.equal((await call(action,...args)).success,false,action);
+  async function expectShortPassword(action,...args){
+    const result=await call(action,...args);
+    assert.equal(result.success,false,action);
+    assert.match(result.message,/8~128자/);
+  }
   async function enroll(mode,email,phone,actor,name){
     const response=await api.rpc('requestOperatorAccountSms',{mode,email,phone,name,role:'ADMIN',access:'ALL'},actor);
     const code=mailbox.get(phone);
     assert.match(code,/^\d{6}$/);
+    await expectShortPassword('completeOperatorAccountSms',{challengeToken:response.challengeToken,code,password:pw.slice(1)},actor);
     const result=await api.handle({action:'completeOperatorAccountSms',args:[{challengeToken:response.challengeToken,code,password:pw},actor]});
     const data=await result.json();
     assert.equal(data.success,true,data.message);
@@ -90,6 +96,7 @@ test('verified account enrolment, approvals, legacy cutover, role isolation and 
     await expectFailure('completeOperatorAccountSms',{challengeToken:wrongEmail.challengeToken,code:mailbox.get(phoneB),password:updated});
     const proof=await api.rpc('requestOperatorAccountSms',{mode:'reset',email:emailA,phone:phoneA});
     const otp=mailbox.get(phoneA);
+    await expectShortPassword('completeOperatorAccountSms',{challengeToken:proof.challengeToken,code:otp,password:updated.slice(1)});
     await expectFailure('completeOperatorAccountSms',{challengeToken:proof.challengeToken,code:otp==='000000'?'000001':'000000',password:updated});
     const parallel=await Promise.all([1,2].map(()=>call('completeOperatorAccountSms',{challengeToken:proof.challengeToken,code:otp,password:updated})));
     assert.equal(parallel.filter(result=>result.success).length,1,'only one request can consume a checked OTP');
@@ -97,9 +104,11 @@ test('verified account enrolment, approvals, legacy cutover, role isolation and 
     assert.equal((await login(emailA,pw)).data.success,false);
     assert.equal((await login(emailA,updated)).data.success,true);
     const currentA=(await login(emailA,updated)).auth;
+    await expectShortPassword('resetOperatorAccountPassword',{accountId:idA,currentPassword:pw,newPassword:pw.slice(1)},sys.auth);
     await api.rpc('resetOperatorAccountPassword',{accountId:idA,currentPassword:pw,newPassword:pw},sys.auth);
     await expectFailure('refreshAdminActor',currentA);
     const temporary=await login(emailA,pw);assert.equal(temporary.data.changeRequired,true);assert.equal(temporary.auth,null);
+    await expectShortPassword('changeOperatorAccountPassword',{email:emailA,scope:'assessment',password:pw,newPassword:updated.slice(1)});
     const refreshed=await call('changeOperatorAccountPassword',{email:emailA,scope:'assessment',password:pw,newPassword:updated});
     assert.equal(refreshed.success,true);
     await api.rpc('activateOperatorAccountLogin',{currentPassword:pw},sys.auth);
@@ -114,7 +123,9 @@ test('verified account enrolment, approvals, legacy cutover, role isolation and 
     const audits=api.db.prepare('SELECT action,actor_name,target,message FROM security_events').all();
     assert.ok(audits.some(event=>event.action==='OPERATOR_PASSWORD_ONLY_ACTIVATED'));
     assert.ok(audits.some(event=>event.action==='OPERATOR_PASSWORD_RESET_BY_SYSTEM'));
-    assert.doesNotMatch(JSON.stringify(audits),/example\.test|synthetic test password/);
+    assert.doesNotMatch(JSON.stringify(audits),/example\.test/);
+    assert.equal(JSON.stringify(audits).includes(pw),false);
+    assert.equal(JSON.stringify(audits).includes(updated),false);
     assert.equal(api.db.prepare("SELECT password_hash FROM operator_accounts WHERE email=?").get(emailA).password_hash.startsWith('s1:'),true);
     assert.deepEqual(api.db.prepare('SELECT * FROM scores').all(),scoreBefore);
   } finally{globalThis.fetch=originalFetch;api.close();}

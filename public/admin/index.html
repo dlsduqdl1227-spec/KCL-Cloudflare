@@ -67,7 +67,7 @@
 </main>
 <script src="/assets/kcl-api-shim.js?v=stage303"></script>
 <script src="/assets/account-security.js?v=321"></script>
-<script src="/assets/operator-login.js?v=329"></script>
+<script src="/assets/operator-login.js?v=330"></script>
 <script>
 function msg(text, type){var el=document.getElementById('msg');el.textContent=text||'';el.className='msg'+(type==='err'?' err':(type==='ok'?' ok':''));}
 function saveActor(actor){try{localStorage.setItem('kclAdminActor', JSON.stringify(actor));if(actor.judgeToken)localStorage.setItem('kclAssessmentSession',JSON.stringify({judgeToken:actor.judgeToken}));}catch(e){}}
