@@ -12,6 +12,10 @@
 /index.html
   Cache-Control: no-store
 
+/kcl.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: no-cache
+
 /competition/*
   Cache-Control: no-store
 

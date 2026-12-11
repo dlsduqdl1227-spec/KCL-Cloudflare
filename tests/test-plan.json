@@ -253,7 +253,8 @@
     "tests/stage327-competition-workspaces-browser.test.mjs",
     "tests/stage329-operator-accounts-browser.test.mjs",
     "tests/stage331-page-motion-browser.test.mjs",
-    "tests/stage333-site-appearance-browser.test.mjs"
+    "tests/stage333-site-appearance-browser.test.mjs",
+    "tests/stage334-home-shortcut-icons-browser.test.mjs"
   ],
   "critical": [
     "tests/stage113-full-flow.test.mjs",
