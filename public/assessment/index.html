@@ -2034,7 +2034,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
 <script src="/assets/site-copy.js?v=338"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
-<script src="/assets/operator-login.js?v=330"></script>
+<script src="/assets/operator-login.js?v=339"></script>
 <script src="/assets/all-competition-backup.js?v=319"></script>
 <script src="/assets/final-evaluation-workflow.js?v=322"></script>
 <script defer src="/assets/ikrc-score-history.js?v=293"></script>
@@ -2129,7 +2129,7 @@ body,.panel,.eval-wrap,.admin-wrap,.review-wrap,.ranking-wrap,.debrief-wrap,.mod
   <p id="judge-entry-help" style="text-align:center;color:var(--muted);margin-bottom:24px;font-size:13px;line-height:1.6">
     심사위원·팀장 전용입니다. 로그인하면 배정된 대회만 표시됩니다.
   </p>
-  <form id="judge-legacy-login" onsubmit="event.preventDefault();doLogin()">
+  <form id="judge-legacy-login" onsubmit="event.preventDefault();doLogin()" hidden>
     <div class="kcl-login-field"><label class="kcl-field-label" for="inp-name">이름</label><input type="text" id="inp-name" placeholder="등록된 이름" autocomplete="name"></div>
     <div class="kcl-login-field"><label class="kcl-field-label" for="inp-phone">연락처</label><input type="tel" id="inp-phone" data-kcl-phone placeholder="등록된 연락처" inputmode="numeric" autocomplete="tel"></div>
     <div class="kcl-login-field" id="judge-security-field" hidden><label class="kcl-field-label" for="inp-security-code">공통 보안번호</label><input type="password" id="inp-security-code" placeholder="관리자가 안내한 번호" inputmode="numeric" maxlength="8" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9]/g,'')"></div>
@@ -5816,17 +5816,11 @@ function makeScoreRow(id, name, sub, min, max, step, val, descFn, oninput, comme
 // ══════════════════════════════════════════
 // 로그인
 // ══════════════════════════════════════════
-function completeAssessmentLogin_(result,legacy){
+function completeAssessmentLogin_(result){
   ++_sessionRestoreGeneration;
   _judge = result;
   saveAssessmentSession_();
   KCLAccount.saveActor(result);
-  if(legacy&&isTeamLeaderRole()&&!isAdminRole()&&window.KCLOperatorLogin){
-    return KCLOperatorLogin.mode().then(function(mode){
-      if(mode&&mode.credentialLogin){location.assign(KCLOperatorLogin.pathFor('team'));return;}
-      startRegistryLiveSync_();loadAssessmentHome_();
-    });
-  }
   startRegistryLiveSync_();loadAssessmentHome_();
 }
 function doLogin() {
@@ -5856,7 +5850,7 @@ function doLogin() {
         document.getElementById('judge-security-field').hidden=false;
         document.getElementById('inp-security-code').focus();
       }
-      KCLAccount.completeLogin(res).then(function(result){return completeAssessmentLogin_(result,true);})
+      KCLAccount.completeLogin(res).then(function(result){return completeAssessmentLogin_(result);})
       .catch(function(err){toast(err.message||'로그인에 실패했습니다',true);});
     })
     .withFailureHandler(function(err) {
@@ -5918,6 +5912,9 @@ function setLoginSecurityMessage_(text, type) {
   el.className = 'login-security-message' + (type === 'ok' ? ' ok' : type === 'err' ? ' err' : '');
 }
 function renderLoginSecurityStatus_(res) {
+  var card=document.getElementById('login-security-card');
+  if(card)card.hidden=!!res?.retired;
+  if(res?.retired){_loginSecurityEnabled=false;return;}
   var status = document.getElementById('login-security-status');
   var del = document.getElementById('login-security-delete');
   _loginSecurityEnabled = !!(res && res.success && res.enabled);
@@ -20819,17 +20816,17 @@ if(window.KCLRolePreviewFrame){
   var judgeLegacyLogin=document.getElementById('judge-legacy-login');
   if(isAdminCenterEntry_()){
     KCLOperatorLogin.mount(judgeLegacyLogin,{
-      scope:'admin',hint:document.getElementById('judge-entry-help'),onLogin:function(result){return completeAssessmentLogin_(result,false);}
+      scope:'admin',hint:document.getElementById('judge-entry-help'),onLogin:completeAssessmentLogin_
     }).then(function(){
       var legacy=judgeLegacyLogin.closest('.kcl-legacy-login')||judgeLegacyLogin;
       legacy.hidden=true;
       document.getElementById('judge-entry-title').textContent='관리자 로그인';
-      document.getElementById('judge-entry-help').textContent='기존 관리자 로그인이나 아이디 등록은 운영센터에서 진행하세요.';
+      document.getElementById('judge-entry-help').textContent='관리자 이메일 아이디와 비밀번호를 입력하세요.';
       var link=document.createElement('a');link.href='/admin/';link.className='kcl-inline-link';link.textContent='운영센터로 이동';legacy.after(link);
     });
   }else KCLOperatorLogin.mount(judgeLegacyLogin,{
     scope:'assessment',team:requestedAssessmentWorkspace_()==='team',hint:document.getElementById('judge-entry-help'),
-    onLogin:function(result){return completeAssessmentLogin_(result,false);}
+    onLogin:completeAssessmentLogin_
   });
 }
 if(!window.KCLRolePreviewFrame){

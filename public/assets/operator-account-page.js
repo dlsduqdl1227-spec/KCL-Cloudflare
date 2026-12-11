@@ -1,7 +1,8 @@
 (function(){
   'use strict';
   const get=id=>document.getElementById(id);
-  const params=new URLSearchParams(location.search),view=params.get('view')||'manage',actor=KCLAccount.savedActor();
+  const params=new URLSearchParams(location.search),requested=params.get('view')||'manage',view=requested==='team'?'signup':requested,actor=KCLAccount.savedActor();
+  if(requested!==view){params.set('view',view);history.replaceState(history.state,'',location.pathname+'?'+params.toString());}
   const paths=new Set(['/assessment/','/admin/','/registry/']);
   function nextPage(){
     try{
@@ -28,32 +29,41 @@
   }
   function verifyPage(own){
     const labels={
-      signup:['회원가입','이메일과 휴대폰 번호를 입력하세요. 문자로 본인을 확인한 뒤 관리자가 승인하면 로그인할 수 있습니다.','가입 요청'],
-      team:['기존 팀장 등록','명단에 등록된 이름과 번호로 본인을 확인하면 기존 대회 권한이 새 아이디에 연결됩니다.','팀장 아이디 등록'],
+      signup:['회원가입','등록 명단과 같은 이름과 휴대폰 번호를 적어주세요. 관리자가 신청을 확인해 승인하면 로그인할 수 있습니다.','가입 신청'],
       admin:['관리자 아이디 등록','현재 로그인한 관리자의 등록 휴대폰으로 본인을 확인합니다.','관리자 아이디 등록'],
       reset:['비밀번호 찾기','이메일 아이디와 등록 휴대폰을 확인한 뒤 새 비밀번호를 설정할 수 있습니다.','비밀번호 변경']
     };
     const mode=labels[view];
     if(!mode){statusAt(status,'요청하신 화면을 찾을 수 없습니다.',true);return;}
     title.textContent=mode[0];intro.textContent=mode[1];statusAt(status);
-    if(view==='admin'&&(!own||own.role!=='admin'||own.enrolled)){
-      statusAt(status,own?.enrolled?'이미 이메일 아이디가 등록되어 있습니다.':'먼저 운영센터에서 관리자로 로그인해주세요.',true);return;
+    if(view==='admin'&&(!own||own.role!=='admin'||own.enrolled||own.cutover)){
+      statusAt(status,own?.enrolled?'이미 이메일 아이디가 등록되어 있습니다.':own?.cutover?'다른 사용자와 동일하게 회원가입 후 관리자 승인을 받아주세요.':'먼저 운영센터에서 관리자로 로그인해주세요.',true);return;
     }
     const request=get('account-request'),confirm=get('account-confirm'),verify=get('account-verify');
     verify.hidden=false;
-    const fromTeamSession=view==='team'&&own?.role==='team'&&!own.enrolled;
-    const askName=view==='team'&&!fromTeamSession,askPhone=view!=='admin'&&!fromTeamSession;
-    if(fromTeamSession)intro.textContent=own.name+' 팀장의 등록 휴대폰으로 본인을 확인합니다. 대회 권한은 그대로 유지됩니다.';
+    const signup=view==='signup',askName=signup,askPhone=view!=='admin';
     get('account-name-row').hidden=!askName;request.elements.name.required=askName;request.elements.name.disabled=!askName;
     get('account-phone-row').hidden=!askPhone;request.elements.phone.required=askPhone;request.elements.phone.disabled=!askPhone;
+    for(const [row,field] of [['account-signup-password-row','signupPassword'],['account-signup-repeat-row','signupRepeat']]){
+      get(row).hidden=!signup;request.elements[field].required=signup;request.elements[field].disabled=!signup;
+    }
+    if(signup)get('account-request-button').textContent='가입 신청';
     let challenge='';
     get('account-confirm-button').textContent=mode[2];
     request.onsubmit=event=>{
       event.preventDefault();
       void busy(request,async()=>{
+        if(signup){
+          const password=request.elements.signupPassword.value;
+          if(password!==request.elements.signupRepeat.value)throw new Error('비밀번호가 서로 다릅니다.');
+          const result=await rpc('submitOperatorSignup',{name:request.elements.name.value,
+            phone:KCLPhone.digits(request.elements.phone.value),email:request.elements.email.value,password});
+          request.reset();request.hidden=true;statusAt(status,result.message);
+          get('account-done').hidden=false;get('account-finish-link').focus();return;
+        }
         const result=await rpc('requestOperatorAccountSms',{
-          mode:view,email:request.elements.email.value,phone:KCLPhone.digits(request.elements.phone.value),name:request.elements.name.value
-        },view==='admin'||fromTeamSession?actor:null);
+          mode:view,email:request.elements.email.value,phone:KCLPhone.digits(request.elements.phone.value)
+        },view==='admin'?actor:null);
         challenge=result.challengeToken;
         request.hidden=true;confirm.hidden=false;confirm.reset();
         statusAt(status,result.message);confirm.elements.code.focus();
@@ -87,20 +97,12 @@
     if(own.role!=='admin'){statusAt(status,'가입 승인과 계정 관리는 전체 관리자만 사용할 수 있습니다.',true);return;}
     statusAt(status);get('account-manage').hidden=false;
     get('account-current').textContent=own.name+' · '+(own.email||'이메일 아이디 미등록');
-    get('account-enroll-link').hidden=own.enrolled;
-    const switchCard=get('account-activate'),switchForm=get('account-activate-form');
-    switchCard.hidden=!own.systemAdmin||!own.enrolled||own.cutover;
-    if(own.cutover)statusAt(get('account-activate-status'),'이메일 로그인 전환 완료 · 이전 공통 보안번호 미사용');
-    switchForm.onsubmit=event=>{
-      event.preventDefault();
-      void busy(switchForm,async()=>{
-        const result=await rpc('activateOperatorAccountLogin',{currentPassword:switchForm.elements.password.value},actor);
-        switchForm.reset();switchCard.hidden=true;statusAt(get('account-activate-status'),result.message);
-      },get('account-activate-status'));
-    };
-    let state='pending',page=0,rows=[],serial=0,resetTarget=null,selected=new Set(),approving=false;
+    get('account-enroll-link').hidden=own.enrolled||own.cutover;
+    let state='pending',page=0,rows=[],serial=0,resetTarget=null,selected=new Map(),allSelected=false,approving=false;
     const list=get('account-list'),listStatus=get('account-list-status'),all=get('account-select-all'),approve=get('account-approve');
+    const identity=get('account-identity-confirm'),reject=get('account-reject');
     const prev=get('account-prev'),next=get('account-next'),selection=get('account-selection');
+    const selectionSummary=get('account-selection-summary');
     const dialog=get('account-reset-dialog'),resetForm=get('account-reset-form'),resetStatus=get('account-reset-status');
     function node(tag,textValue,className){
       const element=document.createElement(tag);
@@ -109,13 +111,16 @@
       return element;
     }
     function refreshSelection(){
-      const possible=rows.filter(row=>row.canApprove).length;
-      all.disabled=!possible||approving;all.checked=!!possible&&selected.size===possible;
-      all.indeterminate=selected.size>0&&selected.size<possible;
-      approve.disabled=approving||!selected.size;
-      approve.textContent=selected.size?selected.size+'건 승인':'선택 승인';
+      all.disabled=(!rows.length&&!selected.size)||approving;all.checked=allSelected;
+      all.indeterminate=!allSelected&&selected.size>0;
+      identity.disabled=approving||!selected.size||[...selected.values()].some(value=>!value);
+      approve.disabled=identity.disabled||!identity.checked;
+      reject.disabled=approving||!selected.size||allSelected;
+      approve.textContent=selected.size?(allSelected?'전체 ':'선택 ')+selected.size+'건 승인':'선택 승인';
+      selectionSummary.hidden=state!=='pending'||!selected.size;
+      selectionSummary.textContent=selected.size?(allSelected?'전체 페이지에서 승인 가능한 신청 ':'선택한 신청 ')+selected.size+'건':'';
       list.querySelectorAll('[data-account-check]').forEach(box=>{
-        box.checked=selected.has(box.value);box.disabled=!rows.find(row=>row.id===box.value)?.canApprove||approving;
+        box.checked=selected.has(box.value);box.disabled=approving;
       });
     }
     function editPassword(row){
@@ -142,12 +147,12 @@
         const contact=node('small','','account-row-contact');
         contact.append(node('span',row.email),node('span',KCLPhone.format(row.phone),'account-row-phone'));
         box.append(node('strong',row.name||'명단 연결 필요'),contact);
-        if(state==='pending')box.append(node('small',row.canApprove?'등록 확인 · '+row.access:'동일한 연락처의 등록 명단을 확인해주세요.'));
+        if(state==='pending')box.append(node('small',row.canApprove?'명단 일치 · '+({member:'심사·운영',team:'팀장',admin:'관리자'}[row.kind]||'')+' · '+row.access:'이름·연락처·명단 또는 시스템 관리자 권한을 확인해주세요.'));
         else if(row.mustChange)box.append(node('small','다음 로그인에서 비밀번호 변경 필요'));
         if(state==='pending'){
           const check=node('input');check.type='checkbox';check.value=row.id;check.id='approve-'+row.id;
           check.dataset.accountCheck='1';box.htmlFor=check.id;
-          check.onchange=()=>{if(check.checked)selected.add(row.id);else selected.delete(row.id);refreshSelection();};
+          check.onchange=()=>{if(check.checked)selected.set(row.id,row.canApprove);else selected.delete(row.id);allSelected=false;identity.checked=false;refreshSelection();};
           li.append(check,box);
         }else{
           li.append(box);
@@ -161,9 +166,10 @@
       list.replaceChildren(...(content.length?content:[node('li',state==='pending'?'승인 대기 중인 계정이 없습니다.':'등록된 계정이 없습니다.','empty')]));
       refreshSelection();
     }
-    async function loadList(message){
+    async function loadList(message,keepSelection=false){
       const generation=++serial;
-      selected.clear();rows=[];render();prev.disabled=next.disabled=true;statusAt(listStatus,'불러오는 중…');
+      if(!keepSelection){selected.clear();allSelected=false;identity.checked=false;}
+      rows=[];render();prev.disabled=next.disabled=true;statusAt(listStatus,'불러오는 중…');
       try{
         const result=await rpc('getOperatorAccountRequests',{state,page},actor);
         if(generation!==serial)return;
@@ -179,24 +185,41 @@
         void loadList();
       };
     });
-    all.onchange=()=>{selected=new Set(all.checked?rows.filter(row=>row.canApprove).map(row=>row.id):[]);refreshSelection();};
-    approve.onclick=async()=>{
-      if(approving||!selected.size)return;
-      approving=true;const ids=[...selected];refreshSelection();statusAt(listStatus,'승인 중…');
+    all.onchange=async()=>{
+      if(!all.checked){selected.clear();allSelected=false;identity.checked=false;refreshSelection();return;}
+      approving=true;identity.checked=false;refreshSelection();
       try{
-        const result=await rpc('approveOperatorAccountRequests',{ids},actor);
-        if(rows.length===ids.length&&page>0)page--;
-        await loadList(result.message);
+        const result=await rpc('getOperatorAccountRequests',{state:'pending',all:true},actor);
+        selected=new Map(result.rows.filter(row=>row.canApprove).map(row=>[row.id,true]));
+        allSelected=selected.size>0;
+        const excluded=result.rows.length-selected.size;
+        statusAt(listStatus,allSelected?'명단과 일치하는 '+selected.size+'건을 선택했습니다.'+(excluded?' 확인이 필요한 '+excluded+'건은 제외했습니다.':''):'지금 승인 가능한 신청이 없습니다.');
       }catch(error){statusAt(listStatus,error.message,true);}
       finally{approving=false;refreshSelection();}
     };
-    prev.onclick=()=>{if(!approving&&page>0){page--;void loadList();}};
-    next.onclick=()=>{if(!approving){page++;void loadList();}};
+    identity.onchange=refreshSelection;
+    async function handleRequests(rejecting){
+      if(rejecting?reject.disabled:approve.disabled)return;
+      if(rejecting&&!window.confirm('선택한 가입 신청을 반려할까요? 승인된 계정과 대회 기록은 변경되지 않습니다.'))return;
+      approving=true;const ids=[...selected.keys()],verifiedIdentity=identity.checked;
+      const wasAll=allSelected;refreshSelection();statusAt(listStatus,rejecting?'반려 중…':'승인 중…');
+      try{
+        const result=await rpc(rejecting?'rejectOperatorAccountRequests':'approveOperatorAccountRequests',{ids,verifiedIdentity},actor);
+        if(wasAll)page=0;
+        else if(rows.length===ids.length&&page>0)page--;
+        await loadList(result.message);
+      }catch(error){statusAt(listStatus,error.message,true);}
+      finally{approving=false;refreshSelection();}
+    }
+    approve.onclick=()=>handleRequests(false);
+    reject.onclick=()=>handleRequests(true);
+    prev.onclick=()=>{if(!approving&&page>0){page--;void loadList('',true);}};
+    next.onclick=()=>{if(!approving){page++;void loadList('',true);}};
     await loadList();
   }
   (async()=>{
     if(view==='manage'){await managePage();return;}
-    const own=(view==='admin'||view==='team')&&actor?await rpc('getOwnOperatorAccount',actor).catch(()=>null):null;
+    const own=view==='admin'&&actor?await rpc('getOwnOperatorAccount',actor).catch(()=>null):null;
     verifyPage(own);
   })().catch(error=>statusAt(status,error.message,true));
 })();

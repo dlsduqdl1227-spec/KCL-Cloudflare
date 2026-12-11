@@ -101,7 +101,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 
   <div class="card" id="loginCard">
     <div class="label">관리자 로그인</div>
-    <form class="grid3" id="registry-legacy-login" onsubmit="event.preventDefault();login()" style="align-items:end">
+    <form class="grid3" id="registry-legacy-login" onsubmit="event.preventDefault();login()" style="align-items:end" hidden>
       <div class="kcl-login-field"><label class="kcl-field-label" for="loginName">관리자 이름 또는 연락처</label><input id="loginName" data-kcl-phone-id placeholder="등록된 이름 또는 연락처" autocomplete="username"></div>
       <div class="kcl-login-field"><label class="kcl-field-label" for="loginPhone">비밀번호</label><input id="loginPhone" placeholder="관리자 비밀번호" type="password" autocomplete="current-password"></div>
       <div class="kcl-login-field"><label class="kcl-field-label" for="loginSecret">시크릿 코드</label><input id="loginSecret" placeholder="시크릿 코드" type="password" inputmode="numeric" autocomplete="one-time-code"></div>
@@ -344,7 +344,7 @@ input[type="date"]::-webkit-calendar-picker-indicator{cursor:pointer;filter:inve
 <script src="/assets/kcl-api-shim.js?v=stage335"></script>
 <script src="/assets/account-security.js?v=321"></script>
 <link rel="stylesheet" href="/assets/operator-accounts.css?v=329">
-<script src="/assets/operator-login.js?v=330"></script>
+<script src="/assets/operator-login.js?v=339"></script>
 <script>
 var actor=null, configs=[], templates={}, currentRegistryTab='players', operatorRows=[], participantRows=[], selectiveResetScores=[], participantSortMode='number-asc';
 var editingParticipantId=null, editingParticipantOriginal=null, editingOperatorId=null, editingAdminId=null;

@@ -5,7 +5,7 @@ import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {createBrowserFixture,inspectPage,openLegacyLogin} from './helpers/browser-fixture.mjs';
 import {auditTextContrast} from './helpers/contrast-audit.mjs';
 
-test('mobile and desktop email account flows: signup, approval, migration, password recovery and lockout-safe cutover',async()=>{
+test('mobile and desktop email accounts: one signup form, identity-confirmed approval, team access and SMS recovery',async()=>{
   const api=await createRpcFixture(),qa=await createBrowserFixture({apiHandler:api.handle,pagesHeaders:true});
   const originalFetch=globalThis.fetch,sms=new Map();
   Object.assign(api.env,{SMS_PROVIDER:'solapi',SOLAPI_API_KEY:'synthetic-key',SOLAPI_API_SECRET:'synthetic-test-key-only-for-fake-provider',SOLAPI_FROM:'01032900999',KCL_LOGIN_SECURITY_PEPPER:'another-synthetic-test-key-only'});
@@ -17,7 +17,7 @@ test('mobile and desktop email account flows: signup, approval, migration, passw
   const boundaryPassword=prefix=>prefix+crypto.randomUUID().slice(0,7);
   const password=boundaryPassword('P'),replacement=boundaryPassword('N'),temporary=boundaryPassword('T');
   const longEmail='a-long-personal-account-identifier-for-email-login@example.test',adminEmail='qa-admin@example.test',teamEmail='qa-team@example.test';
-  const phones=['01032900101','01032900102','01032900103'],teamPhone='01032900104';
+  const phones=Array.from({length:27},(_,i)=>'01032900'+(101+i)),teamPhone='01032900218';
   const scoreSnapshot=()=>JSON.stringify(api.db.prepare('SELECT * FROM scores ORDER BY id').all());
   const before=scoreSnapshot(),out='tmp/stage329-qa';
   fs.mkdirSync(out,{recursive:true});
@@ -36,6 +36,18 @@ test('mobile and desktop email account flows: signup, approval, migration, passw
     await page.locator('#account-password').fill(pw);
     await page.locator('#account-password-repeat').fill(pw);
     await page.locator('#account-confirm-button').click();
+  }
+  async function signup(page,name,phone,email){
+    assert.equal(await page.getByRole('button',{name:'인증 문자 받기',exact:true}).count(),0);
+    await page.getByLabel('이름',{exact:true}).fill(name);
+    await page.getByLabel('휴대폰 번호',{exact:true}).fill(phone);
+    await page.getByLabel('이메일 아이디',{exact:true}).fill(email);
+    assert.match(await page.locator('#account-phone').inputValue(),/^010-\d{4}-\d{4}$/);
+    await page.locator('#account-signup-password').fill(password);
+    await page.locator('#account-signup-repeat').fill(password);
+    await page.getByRole('button',{name:'가입 신청',exact:true}).click();
+    await page.getByRole('link',{name:'로그인으로',exact:true}).waitFor();
+    assert.equal(sms.has(phone),false,'applicants do not need an SMS');
   }
   async function check(page,selector,width,label){
     await page.setViewportSize({width,height:860});
@@ -58,23 +70,21 @@ test('mobile and desktop email account flows: signup, approval, migration, passw
     await api.rpc('upsertOperatorAccount',{accountType:'TEAMLEAD',name:'기존 팀장',phone:teamPhone,access:'MOB',role:'대회팀장'},api.actor);
     await api.rpc('updateCompetitionAdminSettings',{code:'MOB',isActive:true,currentRound:'예선'},api.actor);
     await api.rpc('setLoginSecurityCode',{code:'8329',confirmCode:'8329'},api.actor);
+    for(const [i,phone] of phones.entries())if(i>0){
+      await api.rpc('submitOperatorSignup',{name:'심사 계정 '+(i+1),email:'judge-'+i+'@example.test',phone,password});
+    }
 
     const judge=await qa.page(320,860);
     await judge.goto(qa.origin+'/assessment/?competition=MOB&workspace=judge');
     await judge.getByRole('link',{name:'회원가입',exact:true}).waitFor();
+    assert.equal(await judge.getByRole('link',{name:'기존 팀장 등록',exact:true}).count(),0);
     for(const width of [320,390,768,1440])await check(judge,'#pLogin',width,'judge-login');
     await judge.getByRole('link',{name:'회원가입',exact:true}).click();
-    await judge.locator('#account-email').fill(longEmail);
-    await judge.locator('#account-phone').fill(phones[0]);assert.equal(await judge.locator('#account-phone').inputValue(),'010-3290-0101');
-    await verify(judge,phones[0]);
-    await judge.getByRole('link',{name:'로그인으로',exact:true}).waitFor();
+    for(const width of [320,390,768,1440])await check(judge,'#account-verify',width,'signup');
+    await signup(judge,'심사 계정 1',phones[0],longEmail);
     await judge.getByRole('link',{name:'로그인으로',exact:true}).click();
     await login(judge,longEmail,password);
     await judge.locator('.kcl-credential-entry [role=status]').getByText('가입 승인 대기 중입니다.',{exact:false}).waitFor();
-    for(const [i,phone] of phones.entries())if(i>0){
-      const r=await api.rpc('requestOperatorAccountSms',{mode:'signup',email:'judge-'+i+'@example.test',phone});
-      await api.rpc('completeOperatorAccountSms',{challengeToken:r.challengeToken,code:sms.get(phone),password});
-    }
     const admin=await qa.page(390,860);
     await admin.goto(qa.origin+'/admin/');
     await openLegacyLogin(admin);
@@ -86,11 +96,16 @@ test('mobile and desktop email account flows: signup, approval, migration, passw
     await admin.locator('#account-list li.needs-approval').first().waitFor();
     for(const width of [320,390,768,1440])await check(admin,'#account-manage',width,'account-approvals');
     await admin.locator('#account-list li').filter({hasText:longEmail}).getByRole('checkbox').check();
+    assert.equal(await admin.locator('#account-approve').isDisabled(),true);
+    await admin.locator('#account-identity-confirm').check();
     await admin.locator('#account-approve').click();
     await admin.locator('#account-list-status').getByText('1건을 승인했습니다.',{exact:true}).waitFor();
+    assert.equal(await admin.locator('#account-next').isEnabled(),true,'more than one page is still pending');
     await admin.locator('#account-select-all').check();
+    await admin.getByText('전체 페이지에서 승인 가능한 신청 26건',{exact:true}).waitFor();
+    await admin.locator('#account-identity-confirm').check();
     await admin.locator('#account-approve').click();
-    await admin.locator('#account-list-status').getByText('2건을 승인했습니다.',{exact:true}).waitFor();
+    await admin.locator('#account-list-status').getByText('26건을 승인했습니다.',{exact:true}).waitFor();
     await login(judge,longEmail,password);
     await judge.locator('#pSelect.active').waitFor();
     assert.equal(await judge.evaluate(()=>_judge.name),'심사 계정 1');
@@ -101,18 +116,25 @@ test('mobile and desktop email account flows: signup, approval, migration, passw
     await admin.locator('#account-email').fill(adminEmail);
     assert.equal(await admin.locator('#account-phone').isVisible(),false);
     await verify(admin,api.actor.phone);
-    await admin.locator('#account-activate-form').waitFor();
+    await admin.locator('#account-manage:not([hidden])').waitFor();
+    assert.equal(await admin.locator('#account-activate-form').count(),0);
+    assert.equal((await api.rpc('getOperatorAccountMode')).cutover,true);
     const team=await qa.page(390,860);
-    await team.goto(qa.origin+'/assessment/?competition=MOB&workspace=team');
-    await openLegacyLogin(team);
-    await team.locator('#inp-name').fill('기존 팀장');await team.locator('#inp-phone').fill(teamPhone);
-    await team.locator('#judge-login-button').click();
-    await team.locator('#inp-security-code').fill('8329');
-    await team.locator('#judge-login-button').click();
-    await team.waitForURL(url=>url.pathname==='/account/'&&url.searchParams.get('view')==='team');
-    await team.locator('#account-email').fill(teamEmail);
-    assert.equal(await team.locator('#account-phone').isVisible(),false);
-    await verify(team,teamPhone);
+    await team.goto(qa.origin+'/account/?view=team&next='+encodeURIComponent('/assessment/?competition=MOB&workspace=team'));
+    await team.waitForURL(url=>url.searchParams.get('view')==='signup');
+    await signup(team,'기존 팀장',teamPhone,teamEmail);
+    await team.getByRole('link',{name:'로그인으로',exact:true}).click();
+    await team.locator('#kcl-login-email').waitFor();
+    assert.equal(await team.locator('#judge-legacy-login').isVisible(),false);
+    assert.equal(await team.locator('.kcl-legacy-login').count(),0);
+    await login(team,teamEmail,password);
+    await team.getByText('가입 승인 대기 중입니다.',{exact:false}).waitFor();
+    await admin.reload();
+    await admin.locator('#account-list li').filter({hasText:teamEmail}).getByRole('checkbox').check();
+    await admin.locator('#account-identity-confirm').check();
+    await admin.locator('#account-approve').click();
+    await admin.getByText('1건을 승인했습니다.',{exact:true}).waitFor();
+    await login(team,teamEmail,password);
     await team.locator('#team-workspace-title[data-kcl-code=MOB]').waitFor();
     assert.deepEqual(await team.locator('#team-comp-list [data-team-competition]').evaluateAll(ns=>ns.map(n=>n.dataset.teamCompetition)),['MOB']);
     await admin.locator('[data-account-tab=active]').click();
@@ -135,10 +157,6 @@ test('mobile and desktop email account flows: signup, approval, migration, passw
     await judge.locator('#account-phone').fill(phones[0]);
     await verify(judge,phones[0],password);
     await judge.getByRole('link',{name:'로그인으로',exact:true}).waitFor();
-    await admin.locator('#account-activate-password').fill(password);
-    await admin.getByLabel('기존 로그인 종료를 확인했습니다').check();
-    await admin.getByRole('button',{name:'전환하고 공통 보안번호 삭제',exact:true}).click();
-    await admin.locator('#account-activate-status').getByText('이메일 로그인으로 전환했습니다.',{exact:false}).waitFor();
     assert.equal((await api.rpc('getOperatorAccountMode')).cutover,true);
     const fresh=await qa.page(320,860);await fresh.goto(qa.origin+'/admin/');
     await fresh.locator('#kcl-login-email').waitFor();

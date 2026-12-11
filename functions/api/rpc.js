@@ -1483,7 +1483,7 @@ async function judgeLogin(env, name, phone, securityCode = '', request = null, v
   return verificationOnly ? result : finishFirstFactorLogin_(env,result,request);
 }
 function operatorPasswordRequired_(){
-  return {success:false,code:'OPERATOR_PASSWORD_REQUIRED',message:'이메일 아이디와 비밀번호로 로그인해주세요. 팀장은 처음 한 번 기존 명단으로 아이디를 등록할 수 있습니다.'};
+  return {success:false,code:'OPERATOR_PASSWORD_REQUIRED',message:'이메일 아이디와 비밀번호로 로그인해주세요. 계정이 없다면 회원가입 후 관리자 승인을 받아주세요.'};
 }
 async function createOperatorCredentialSession_(env,actor,account,request){
   if(env.__kclCookieSession)await env.DB.prepare("DELETE FROM sessions WHERE token=? AND kind IN ('judge','admin')").bind(env.__kclCookieSession).run();

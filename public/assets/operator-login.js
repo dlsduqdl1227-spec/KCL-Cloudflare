@@ -14,8 +14,8 @@
  }
  async function mount(legacy,options){
    if(!legacy)return;
-   const settings=await mode();
-   if(!settings?.credentialLogin||!legacy.isConnected)return;
+   const settings=mode();
+   legacy.hidden=true;
    const scope=options.scope,team=!!options.team,next=location.pathname+location.search;
    const mountPoint=document.createElement('div');mountPoint.className='kcl-credential-entry';
    const form=document.createElement('form');form.setAttribute('aria-label','이메일 로그인');
@@ -29,20 +29,11 @@
    function link(text,view){
      const a=document.createElement('a');a.textContent=text;a.href=pathFor(view,next);links.append(a);
    }
-   if(scope!=='admin'&&!team)link('회원가입','signup');
-   if(scope!=='admin')link('기존 팀장 등록','team');
+   link('회원가입','signup');
    link('비밀번호 찾기','reset');
    mountPoint.append(form,message,links);
    legacy.before(mountPoint);
    if(options.hint)options.hint.textContent=team?'담당 대회 팀장 계정으로 로그인하세요.':'이메일 아이디와 비밀번호를 입력하세요.';
-   if(settings.cutover){
-     legacy.hidden=true;
-     for(const input of legacy.querySelectorAll('input,button'))input.disabled=true;
-   }else{
-     const details=document.createElement('details'),summary=document.createElement('summary');
-     details.className='kcl-legacy-login';summary.textContent='기존 로그인 · 전환 기간';details.append(summary);
-     legacy.before(details);details.append(legacy);
-   }
    form.onsubmit=async event=>{
      event.preventDefault();
      if(submit.disabled)return;
@@ -68,6 +59,13 @@
        submit.disabled=false;submit.textContent=nextPassword.input.disabled?'로그인':idle==='로그인'?'비밀번호 변경 후 로그인':idle;
      }
    };
+   const policy=await settings;
+   if(policy?.credentialLogin&&policy.cutover===false&&legacy.isConnected){
+     // Keep a way to initialize the very first administrator in a new installation.
+     const details=document.createElement('details'),summary=document.createElement('summary');
+     details.className='kcl-legacy-login';summary.textContent='초기 설정용 로그인';details.append(summary);
+     legacy.before(details);details.append(legacy);legacy.hidden=false;
+   }
  }
  window.KCLOperatorLogin={mount,mode,pathFor};
 })();

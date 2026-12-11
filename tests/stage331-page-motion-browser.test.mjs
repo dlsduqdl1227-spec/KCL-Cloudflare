@@ -66,14 +66,14 @@ test('in-app views animate only when they change and preserve input, focus and l
     await page.goto(qa.origin+'/assessment/');
     const before=await page.evaluate(()=>{
       localStorage.setItem('kcl.evalDraft.motion-qa','score and note kept');
-      const input=document.getElementById('inp-name');
-      input.value='테스트 이름';input.focus();
+      const input=document.getElementById('kcl-login-email');
+      input.value='motion-qa@example.test';input.focus();
       return {width:document.documentElement.scrollWidth,focus:document.activeElement.id,value:input.value};
     });
     const sameView=await page.evaluate(()=>{
       const active=KCLPageMotion.activeView();
       KCLPageMotion.reveal(active,active);
-      return {width:document.documentElement.scrollWidth,focus:document.activeElement.id,value:document.getElementById('inp-name').value};
+      return {width:document.documentElement.scrollWidth,focus:document.activeElement.id,value:document.getElementById('kcl-login-email').value};
     });
     assert.deepEqual(sameView,before);
     const changed=await page.evaluate(()=>{
@@ -84,7 +84,7 @@ test('in-app views animate only when they change and preserve input, focus and l
     assert.deepEqual(changed,{classPresent:true,animation:'kcl-view-appear'});
     await page.waitForFunction(()=>!document.querySelector('.kcl-view-entering'));
     assert.equal(await page.evaluate(()=>{showPanel('pKtccSetup');return !!document.querySelector('.kcl-view-entering');}),false);
-    assert.equal(await page.locator('#inp-name').inputValue(),'테스트 이름');
+    assert.equal(await page.locator('#kcl-login-email').inputValue(),'motion-qa@example.test');
     assert.equal(await page.evaluate(()=>localStorage.getItem('kcl.evalDraft.motion-qa')),'score and note kept');
     assert.equal((await inspectPage(page)).pageOverflow,false);
     assert.deepEqual(page.qaErrors,[]);

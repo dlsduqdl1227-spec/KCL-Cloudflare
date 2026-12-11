@@ -42,8 +42,8 @@
     title.value=copy.title;
     description.value=copy.description;
     const competition=KCLCompetitions.get(activeScope);
-    title.placeholder=competition?.label||'이용 메뉴';
-    description.placeholder=competition?'선택한 대회에 표시할 안내':'이용하실 메뉴를 선택해주세요.';
+    title.placeholder=competition?.label||'커피 경연의 평가와 피드백';
+    description.placeholder=competition?'선택한 대회에 표시할 안내':'바리스타·브루잉·커핑·로스팅 대회의 공식 평가를 진행하고, 공개된 결과와 심사평을 확인하는 곳입니다.';
     const href=new URL(competition?KCLCompetitions.entry(competition.code,'judge'):'/',location.origin);
     if(copy.revision)href.searchParams.set('appearance',copy.revision);
     pageLink.href=href.href;

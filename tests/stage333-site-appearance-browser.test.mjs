@@ -67,7 +67,7 @@ test('admin overview, icon upload/restore and public copy work on a touch screen
     assert.equal((await inspectPage(pub)).pageOverflow,false);
     await pub.goto(qa.origin+'/');
     assert.equal(await pub.locator('.home-role-nav a:visible').count(),3);
-    assert.equal(await pub.getByRole('heading',{level:1}).textContent(),'이용 메뉴');
+    assert.equal(await pub.getByRole('heading',{level:1}).textContent(),'커피 경연의 평가와 피드백');
     await page.locator('#site-copy-title').fill('');
     await page.locator('#site-copy-description').fill('');
     await page.locator('#site-copy-save').tap();

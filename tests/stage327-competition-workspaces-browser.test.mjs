@@ -16,10 +16,6 @@ async function login(page,u){
  assert.match(await page.locator('#inp-phone').inputValue(),/^010-\d{4}-\d{4}$/);
  await page.locator('#judge-login-button').click();
 }
-async function leaveTeamEnrollment(page){
- await page.waitForURL(url=>url.pathname==='/account/'&&url.searchParams.get('view')==='team');
- await page.getByRole('link',{name:'돌아가기',exact:true}).click();
-}
 try{
  for(const [accountType,code,role] of [['TEAMLEAD','KCR','대회팀장'],['TEAMLEAD','KBC','대회팀장'],['JUDGE','MOB','센서리 헤드 심사위원']]){
   await api.rpc('upsertOperatorAccount',{...mixed,accountType,access:code,role},api.actor);
@@ -41,7 +37,6 @@ try{
  assert.equal(await page.locator('#comp-list .comp-card').count(),0);
  assert.equal(await page.locator('#inp-security-code').isVisible(),false);
  await login(page,mixed);
- await leaveTeamEnrollment(page);
  await page.locator('#team-workspace-title[data-kcl-code=KCR]').waitFor();
  assert.deepEqual(await page.locator('#team-comp-list [data-team-competition]').evaluateAll(ns=>ns.map(n=>n.dataset.teamCompetition)),['KCR']);
  assert.equal(await page.locator('#team-workspace-competition').isVisible(),false);
@@ -80,7 +75,6 @@ try{
  // A different person must not inherit the prior team's available controls.
  const solo=await qa.page(390,850);
  await open(solo,'/assessment/?competition=MOB&workspace=team');await login(solo,single);
- await leaveTeamEnrollment(solo);
  await solo.locator('#pTeam.active').waitFor();
  assert.equal(await solo.locator('#team-workspace-competition').isVisible(),false);
  assert.equal(await solo.locator('#team-comp-list [data-team-competition]').count(),0);
@@ -111,7 +105,6 @@ try{
  await protectedPage.locator('#inp-security-code').waitFor();
  await protectedPage.locator('#inp-security-code').fill('4819');
  await protectedPage.locator('#judge-login-button').click();
- await leaveTeamEnrollment(protectedPage);
  await protectedPage.locator('#pTeam.active').waitFor();
  assert.equal((await api.rpc('deleteLoginSecurityCode',api.actor)).enabled,false);
  for(const p of [page,solo,player]){

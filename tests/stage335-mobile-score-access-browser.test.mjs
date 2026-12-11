@@ -87,8 +87,10 @@ test('home separates judge login, player OTP and the admin center; mixed assignm
       api.db.prepare('INSERT INTO operators(account_type,name,phone,role,access) VALUES(?,?,?,?,?)').run(type,name,phone,role,access);
     }
     const email='mixed-roles@example.test',password='QA'+crypto.randomUUID().slice(0,12);
-    const enrollment=await api.rpc('requestOperatorAccountSms',{mode:'team',email,name,phone});
-    await api.rpc('completeOperatorAccountSms',{challengeToken:enrollment.challengeToken,code:mailbox.get(phone),password});
+    await api.rpc('submitOperatorSignup',{email,name,phone,password});
+    const pending=(await api.rpc('getOperatorAccountRequests',{state:'pending'},api.actor)).rows.find(row=>row.email===email);
+    await api.rpc('approveOperatorAccountRequests',{ids:[pending.id],verifiedIdentity:true},api.actor);
+    assert.equal(mailbox.size,0,'signup and approval never send SMS');
     const judge=await qa.page(390,844,{hasTouch:true,isMobile:true,reducedMotion:'reduce'});
     const logosBeforeLogin=[];
     const recordLogo=request=>{

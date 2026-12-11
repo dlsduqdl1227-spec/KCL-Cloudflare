@@ -3,7 +3,7 @@ import test from 'node:test';
 import {createRpcFixture} from './helpers/rpc-fixture.mjs';
 import {OPERATOR_ACCOUNT_ONLY} from '../lib/operator-accounts.mjs';
 
-test('verified account enrolment, approvals, legacy cutover, role isolation and revocation',async()=>{
+test('SMS-free signup, verified approval, existing role linkage, email-only login and recovery',async()=>{
   const api=await createRpcFixture(),oldAdmin=api.actor,originalFetch=globalThis.fetch,mailbox=new Map();
   Object.assign(api.env,{SMS_PROVIDER:'solapi',SOLAPI_API_KEY:'synthetic-key',SOLAPI_API_SECRET:'synthetic-test-key-only-for-fake-provider',SOLAPI_FROM:'01032900999'});
   globalThis.fetch=async(url,opts)=>{
@@ -38,7 +38,11 @@ test('verified account enrolment, approvals, legacy cutover, role isolation and 
     }
     return {data,auth:cookie?{judgeToken:cookie.split('=')[1]}:null,code,token:response.challengeToken};
   }
-  async function signup(email,phone){const r=await enroll('signup',email,phone);assert.equal(r.data.pending,true);return r;}
+  async function signup(email,phone,name){
+    const r=await api.rpc('submitOperatorSignup',{email,phone,name,password:pw,role:'ADMIN',access:'ALL'});
+    assert.equal(r.pending,true);assert.equal(r.challengeToken,undefined);assert.equal(r.judgeToken,undefined);
+  }
+  const requestFor=async(email,actor)=>(await api.rpc('getOperatorAccountRequests',{state:'pending'},actor)).rows.find(row=>row.email===email);
   async function login(email,password,scope='assessment'){
     const response=await api.handle({action:'loginOperatorAccount',args:[{email,password,scope}]});
     const data=await response.json(),cookie=response.headers.get('Set-Cookie')?.split(';')[0];
@@ -58,37 +62,60 @@ test('verified account enrolment, approvals, legacy cutover, role isolation and 
     await roster('다른 관리자',adminPhone,'ALL','ADMIN');
     const oldSecond=await api.rpc('adminLogin',adminPhone,api.env.KCL_ADMIN_PASSWORD,api.env.KCL_ADMIN_SECRET_CODE);
     const oldJudge=await api.rpc('judgeLogin','검증 심사 A',phoneA,'7329');
-    const a=await signup(emailA,phoneA);await signup(emailB,phoneB);await signup(emailC,phoneC);
-    await expectFailure('completeOperatorAccountSms',{challengeToken:a.token,code:a.code,password:pw});
-    const blocked=await api.rpc('requestOperatorAccountSms',{mode:'signup',email:'not-an-admin@example.test',phone:adminPhone});
-    assert.equal(mailbox.has(adminPhone),false);
-    await expectFailure('completeOperatorAccountSms',{challengeToken:blocked.challengeToken,code:'000000',password:pw});
+    await expectFailure('submitOperatorSignup',{email:emailA,phone:phoneA,password:pw});
+    await expectShortPassword('submitOperatorSignup',{email:emailA,phone:phoneA,name:'검증 심사 A',password:pw.slice(1)});
+    await signup(emailA,phoneA,'검증 심사 A');await signup(emailB,phoneB,'검증 심사 B');await signup(emailC,phoneC,'검증 심사 C');
+    await signup('duplicate@example.test',phoneA,'검증 심사 A');
+    await expectFailure('requestOperatorAccountSms',{mode:'signup',email:'retired@example.test',phone:phoneA});
+    await expectFailure('requestOperatorAccountSms',{mode:'team',name:'검증 팀장',email:leadEmail,phone:leadPhone});
+    assert.equal(mailbox.size,0,'neither signup nor a retired enrollment request sends an SMS');
     assert.equal((await login(emailA,pw)).data.code,'APPROVAL_REQUIRED');
     await expectFailure('getOperatorAccountRequests',{state:'pending'},oldJudge);
     const pending=(await api.rpc('getOperatorAccountRequests',{state:'pending'},oldAdmin)).rows;
     assert.deepEqual(pending.map(row=>row.email).sort(),[emailA,emailB,emailC]);
     assert.equal(pending.find(row=>row.email===emailC).canApprove,false);
     assert.equal(JSON.stringify(pending).includes('password_hash'),false);
-    await expectFailure('approveOperatorAccountRequests',{ids:pending.map(row=>row.id)},oldAdmin);
+    await expectFailure('approveOperatorAccountRequests',{ids:[pending[0].id]},oldAdmin);
+    await expectFailure('approveOperatorAccountRequests',{ids:pending.map(row=>row.id),verifiedIdentity:true},oldAdmin);
     assert.equal(api.db.prepare("SELECT COUNT(*) AS n FROM operator_accounts WHERE state='active'").get().n,0);
     const idA=pending.find(row=>row.email===emailA).id;
-    assert.equal((await api.rpc('approveOperatorAccountRequests',{ids:[idA]},oldAdmin)).approved,1);
+    assert.equal((await api.rpc('approveOperatorAccountRequests',{ids:[idA],verifiedIdentity:true},oldAdmin)).approved,1);
     await roster('검증 심사 C',phoneC,'KTCC');
-    assert.equal((await api.rpc('approveOperatorAccountRequests',{ids:pending.filter(row=>row.id!==idA).map(row=>row.id)},oldAdmin)).approved,2);
+    assert.equal((await api.rpc('approveOperatorAccountRequests',{ids:pending.filter(row=>row.id!==idA).map(row=>row.id),verifiedIdentity:true},oldAdmin)).approved,2);
     assert.equal((await login(emailA.toUpperCase(),pw)).data.name,'검증 심사 A');
     assert.equal((await login(emailA,pw,'admin')).data.success,false);
     await expectFailure('refreshAdminActor',oldJudge);
-    const lead=await enroll('team',leadEmail,leadPhone,null,'검증 팀장');
+    await signup('mismatched@example.test',leadPhone,'등록된 이름과 불일치');
+    const invalid=await requestFor('mismatched@example.test',oldAdmin);
+    assert.equal(invalid.canApprove,false);
+    await expectFailure('approveOperatorAccountRequests',{ids:[invalid.id],verifiedIdentity:true},oldAdmin);
+    await expectFailure('rejectOperatorAccountRequests',{ids:[invalid.id,idA]},oldAdmin);
+    assert.equal((await api.rpc('rejectOperatorAccountRequests',{ids:[invalid.id]},oldAdmin)).rejected,1);
+    await signup(leadEmail,leadPhone,'검증 팀장');
+    const leadRequest=await requestFor(leadEmail,oldAdmin);
+    await api.rpc('approveOperatorAccountRequests',{ids:[leadRequest.id],verifiedIdentity:true},oldAdmin);
+    const lead=await login(leadEmail,pw);
     assert.equal(lead.data.name,'검증 팀장');assert.equal(lead.data.accountType,'TEAMLEAD');
     const leadScope=await api.rpc('getAdminConsoleData',lead.auth);
     assert.deepEqual(leadScope.configs.map(row=>row.code),['MOB']);
-    await expectFailure('approveOperatorAccountRequests',{ids:[idA]},lead.auth);
+    await expectFailure('approveOperatorAccountRequests',{ids:[idA],verifiedIdentity:true},lead.auth);
+    await expectFailure('rejectOperatorAccountRequests',{ids:[idA]},lead.auth);
     const sys=await enroll('admin',adminEmail,oldAdmin.phone,oldAdmin);
     assert.equal(sys.data.accountType,'ADMIN');
     await expectFailure('refreshAdminActor',oldAdmin);
     assert.equal((await api.rpc('getOwnOperatorAccount',sys.auth)).systemAdmin,true);
+    assert.equal((await api.rpc('getOperatorAccountMode')).cutover,true);
+    await expectFailure('adminLogin',adminPhone,api.env.KCL_ADMIN_PASSWORD,api.env.KCL_ADMIN_SECRET_CODE);
+    await expectFailure('judgeLogin','검증 팀장',leadPhone,'7329');
     await expectFailure('activateOperatorAccountLogin',{currentPassword:pw},sys.auth);
-    const second=await enroll('admin','another-admin@example.test',adminPhone,oldSecond);
+    const secondEmail='another-admin@example.test';
+    await signup(secondEmail,adminPhone,'다른 관리자');
+    const secondRequest=await requestFor(secondEmail,sys.auth);
+    assert.equal(secondRequest.kind,'admin');
+    assert.equal((await requestFor(secondEmail,oldSecond)).canApprove,false);
+    await expectFailure('approveOperatorAccountRequests',{ids:[secondRequest.id],verifiedIdentity:true},oldSecond);
+    await api.rpc('approveOperatorAccountRequests',{ids:[secondRequest.id],verifiedIdentity:true},sys.auth);
+    const second=await login(secondEmail,pw,'admin');
     assert.equal((await api.rpc('getOwnOperatorAccount',second.auth)).systemAdmin,false);
     await expectFailure('resetOperatorAccountPassword',{accountId:idA,currentPassword:pw,newPassword:updated},second.auth);
     const browserA=(await login(emailA,pw)).auth;

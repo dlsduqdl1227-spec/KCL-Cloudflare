@@ -23,7 +23,10 @@ try{
  const home=await qa.page();await home.goto(qa.origin+'/');
  await home.waitForFunction(()=>!document.documentElement.classList.contains('kcl-home-intro'));
  assert.equal(await home.getByRole('link',{name:'코리아커피리그',exact:true}).count(),1);
- assert.equal(await home.getByRole('heading',{level:1}).textContent(),'이용 메뉴');
+ assert.equal(await home.getByRole('heading',{level:1}).textContent(),'커피 경연의 평가와 피드백');
+ assert.match(await home.locator('#home-description').textContent(),/바리스타·브루잉·커핑·로스팅/);
+ assert.equal(await home.locator('.home-formats dt').count(),3);
+ assert.equal(await home.locator('.home-welcome a,.home-formats a').count(),0,'introduction is informative, not a public competition menu');
  assert.deepEqual(await home.locator('.home-role-nav a').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['/assessment/?workspace=judge','/debriefing/','/admin/']);
  assert.equal(await home.locator('.home-competitions, [data-kcl-code], a[href^="/competition/"]').count(),0);
  assert.equal(await home.getByRole('link',{name:'KCR 이론시험 응시',exact:true}).count(),0);
@@ -31,7 +34,8 @@ try{
  for(const width of [768,1440]){
   await home.setViewportSize({width,height:900});
   const tops=await home.locator('.home-role-nav a:visible').evaluateAll(cards=>cards.map(card=>card.getBoundingClientRect().top));
-  assert.deepEqual(tops,[tops[0],tops[0],tops[0]],'desktop and tablet keep the three-column grid');
+  assert.equal(tops[0],tops[1],'judge and player entrances sit together on desktop');
+  assert.ok(tops[2]>tops[0],'admin entrance stays secondary');
  }
  const phone=await qa.page(320,568,{isMobile:true,hasTouch:true,reducedMotion:'reduce'});
  await phone.goto(qa.origin+'/');
@@ -43,18 +47,20 @@ try{
     const r=a.getBoundingClientRect(),name=a.querySelector('strong');
     return {label:name.textContent,left:r.left,width:r.width,top:r.top,bottom:r.bottom,height:r.height,
      nameFits:name.scrollWidth<=name.clientWidth+1,nameSize:parseFloat(getComputedStyle(name).fontSize),
-     hasArrow:a.querySelector('.home-role-arrow').getClientRects().length>0};
+     hasArrow:a.querySelector('[aria-hidden=true]').getClientRects().length>0};
    });
    return {left,width,bottom,rows};
   });
   assert.deepEqual(list.rows.map(row=>row.label),['대회 평가','선수 디브리핑','운영센터']);
   list.rows.forEach((row,i)=>{
-   assert.equal(row.left,list.left);
-   assert.equal(row.width,list.width,'each mobile menu fills its row');
+   if(i<2){
+    assert.equal(row.left,list.left);
+    assert.equal(row.width,list.width,'each primary mobile menu fills its row');
+   }
    assert.ok(i===0||row.top>=list.rows[i-1].bottom,'one menu per row');
-   assert.ok(row.height>=60&&row.nameSize>=15&&row.nameFits&&row.hasArrow,'readable full-row tap target at '+width);
+   assert.ok(row.height>=(i<2?68:44)&&row.nameSize>=(i<2?16:14)&&row.nameFits&&row.hasArrow,'readable role links at '+width);
   });
-  assert.ok(list.bottom<=height,'all three menus are visible at '+width+'×'+height);
+  assert.ok(list.rows[1].bottom<=height,'judge and player entrances are visible at '+width+'×'+height);
   assert.equal((await inspectPage(phone)).pageOverflow,false);
   if(width===320||width===390)await phone.screenshot({path:out+'/home-touch-'+width+'.png'});
  }
